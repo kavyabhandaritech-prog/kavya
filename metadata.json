@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix ca-toolkit-india-pro",
+  "description": "Imported from GitHub: kavyabhandaritech-prog/ca-toolkit-india-pro",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

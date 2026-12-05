@@ -1,0 +1,934 @@
+import { describe, expect, it } from "vitest";
+import { dateToIsoLocal, parseIsoDate, parseNumber } from "@/lib/calc/numbers";
+import { computeRatio, EMPTY_INPUTS, RATIOS, SAMPLE_INPUTS, validateRatioInputs } from "@/lib/calc/ratios";
+import { computeInterest, daysOfDelay, defaultDueDate, getGstFyMeta, GST_RETURN_SCHEMES, periodsForFY, validateEntry } from "@/lib/calc/gst-interest";
+import { cleanGrid, DEFAULT_OPTIONS } from "@/lib/calc/excel-clean";
+import { computeIncomeTax, EMPTY_TAX_FIELDS, getTaxPeriodMeta, validateTaxFields } from "@/lib/calc/income-tax";
+import { computeLateFee234E, computeTdsInterest, countTdsMonths, defaultReturnDueDate, defaultTdsDueDate, validateTdsEntry } from "@/lib/calc/tds-interest";
+import { computeGstinChecksum, normalizeInvoiceDate, normalizePosState, parseTolerance, validateGstin, validateInvoiceBatch, validateInvoiceRow } from "@/lib/calc/gst-validator";
+import {
+  detectHeaderRowIndex,
+  detectReconColumns,
+  extractRecordsFromRows,
+  isGstr2bTransactionSheet,
+  normalizeFlexibleDate,
+  reconcileGstr2b,
+  SAMPLE_GSTR2B_ROWS,
+  SAMPLE_PURCHASE_ROWS,
+} from "@/lib/calc/gst-reconciliation";
+import {
+  DEFAULT_LEDGER_THRESHOLDS,
+  DEFAULT_TB_THRESHOLDS,
+  detectScrutinyColumns,
+  extractAndNormalizeScrutinyRows,
+  runLedgerScrutiny,
+  SAMPLE_LEDGER_ROWS,
+  SAMPLE_TB_ROWS,
+  suggestScrutinyMode,
+} from "@/lib/calc/ledger-scrutiny";
+import {
+  buildBankStatementCsv,
+  normalizeBankDate,
+  parseBankStatementLines,
+  reconcileBankTransactions,
+  SAMPLE_BANK_STATEMENT_LINES,
+} from "@/lib/calc/bank-statement";
+import {
+  buildFixedSplitRanges,
+  compressPdfLossless,
+  createSampleBankStatementPdf,
+  createSampleMultiPagePdf,
+  evaluateCompressionResult,
+  loadPdfSafely,
+  mergePdfBuffers,
+  parsePageRanges,
+  reorderAndRotatePdf,
+  splitOrExtractPdf,
+} from "@/lib/calc/pdf-tools";
+import { buildWorkbook } from "@/lib/xlsx-export";
+
+const r = (id: string) => RATIOS.find((x) => x.id === id)!;
+
+describe("number parsing", () => {
+  it("handles Indian grouping, ₹ and brackets", () => {
+    expect(parseNumber("1,00,000")).toEqual({ kind: "ok", value: 100000 });
+    expect(parseNumber("₹ 2,500.50")).toEqual({ kind: "ok", value: 2500.5 });
+    expect(parseNumber("(500)")).toEqual({ kind: "ok", value: -500 });
+    expect(parseNumber("0")).toEqual({ kind: "ok", value: 0 });
+  });
+  it("treats blanks as blank and junk as invalid", () => {
+    expect(parseNumber("   ").kind).toBe("blank");
+    expect(parseNumber("12abc").kind).toBe("invalid");
+    expect(parseNumber("--5").kind).toBe("invalid");
+  });
+});
+
+describe("dates", () => {
+  it("rejects impossible dates", () => {
+    expect(parseIsoDate("2024-02-30")).toBeNull();
+    expect(parseIsoDate("2023-02-29")).toBeNull();
+    expect(parseIsoDate("2024-13-01")).toBeNull();
+    expect(parseIsoDate("20-05-2024")).toBeNull();
+    expect(parseIsoDate("")).toBeNull();
+    expect(parseIsoDate("2024-02-29")).not.toBeNull();
+  });
+  it("formats local Date objects without UTC day-shift", () => {
+    expect(dateToIsoLocal(new Date(2024, 4, 12, 0, 0, 0))).toBe("2024-05-12");
+    expect(dateToIsoLocal(new Date("invalid"))).toBeNull();
+  });
+});
+
+describe("financial ratios", () => {
+  const { values } = validateRatioInputs(SAMPLE_INPUTS);
+  it("computes sample ratios correctly", () => {
+    const v = (id: string) => { const res = computeRatio(r(id), values); return res.status === "ok" ? res.value : NaN; };
+    expect(v("current")).toBeCloseTo(1.7);
+    expect(v("quick")).toBeCloseTo(1.1);
+    expect(v("cash")).toBeCloseTo(0.3);
+    expect(v("de")).toBeCloseTo(0.5454545);
+    expect(v("icr")).toBeCloseTo(7);
+    expect(v("gpm")).toBeCloseTo(30);
+    expect(v("npm")).toBeCloseTo(8);
+    expect(v("roe")).toBeCloseTo(21.818181);
+    expect(v("it")).toBeCloseTo(7);
+    expect(v("idays")).toBeCloseTo(52.142857);
+    expect(v("dso")).toBeCloseTo(30.416666);
+  });
+  it("zero denominator is not calculable, not Infinity", () => {
+    const { values: z } = validateRatioInputs({ ...SAMPLE_INPUTS, currentLiabilities: "0", financeCost: "0" });
+    expect(computeRatio(r("current"), z).status).toBe("undefined");
+    expect(computeRatio(r("icr"), z).status).toBe("undefined");
+  });
+  it("blank fields mark ratio as missing", () => {
+    const { values: b } = validateRatioInputs(EMPTY_INPUTS);
+    expect(computeRatio(r("current"), b).status).toBe("missing");
+  });
+  it("rejects negative assets but allows a loss", () => {
+    const res = validateRatioInputs({ ...SAMPLE_INPUTS, currentAssets: "-5", pat: "-100" });
+    expect(res.errors.currentAssets).toBeDefined();
+    expect(res.errors.pat).toBeUndefined();
+    expect(res.values.pat).toBe(-100);
+  });
+  it("negative equity flags ROE and D/E as not meaningful", () => {
+    const { values: n } = validateRatioInputs({ ...SAMPLE_INPUTS, equity: "-100000" });
+    expect(computeRatio(r("roe"), n).status).toBe("not-meaningful");
+    expect(computeRatio(r("de"), n).status).toBe("not-meaningful");
+  });
+  it("invalid text is an error", () => {
+    expect(validateRatioInputs({ ...SAMPLE_INPUTS, revenue: "abc" }).errors.revenue).toBeDefined();
+  });
+});
+
+describe("GST interest", () => {
+  it("builds FY periods Apr–Mar", () => {
+    const p = periodsForFY(2024);
+    expect(p[0]).toBe("2024-04");
+    expect(p[11]).toBe("2025-03");
+  });
+  it("default due date is the chosen day of the next month, rolling over the year", () => {
+    expect(defaultDueDate("2024-04", 20)).toBe("2024-05-20");
+    expect(defaultDueDate("2024-12", 20)).toBe("2025-01-20");
+    expect(defaultDueDate("2024-01", 31)).toBe("2024-02-29");
+  });
+  it("counts days from day after due date to payment date inclusive", () => {
+    expect(daysOfDelay("2024-05-20", "2024-05-21")).toBe(1);
+    expect(daysOfDelay("2024-05-20", "2024-05-20")).toBe(0);
+    expect(daysOfDelay("2024-05-20", "2024-05-10")).toBe(0);
+    expect(daysOfDelay("2024-02-20", "2024-03-20")).toBe(29); // leap year Feb
+    expect(daysOfDelay("2024-05-20", "2025-05-20")).toBe(365);
+  });
+  it("computes interest = amount × rate × days / basis", () => {
+    const w = computeInterest(
+      { id: "1", period: "2024-04", type: "delayed", amount: 100000, startDate: "2024-05-20", endDate: "2024-06-19", startSource: "schedule" },
+      { ratePayment: 18, rateItc: 24, dayBasis: 365 },
+    );
+    expect(w.days).toBe(30);
+    expect(w.interest).toBeCloseTo(1479.45, 2);
+    const itc = computeInterest({ ...w.entry, type: "itc" }, { ratePayment: 18, rateItc: 24, dayBasis: 365 });
+    expect(itc.interest).toBeCloseTo(1972.6, 2);
+  });
+  it("validates zero, negative, blank and invalid inputs", () => {
+    expect(validateEntry({ amount: "0", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
+    expect(validateEntry({ amount: "-10", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
+    expect(validateEntry({ amount: "", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
+    expect(validateEntry({ amount: "100", endDate: "2024-02-30", startDate: "2024-01-20" }).errors.endDate).toBeDefined();
+    expect(validateEntry({ amount: "100", endDate: "2024-05-01", startDate: "2024-05-20" }).errors.endDate).toBeDefined();
+    expect(validateEntry({ amount: "1,000", endDate: "2024-06-01", startDate: "2024-05-20" }).amount).toBe(1000);
+    expect(validateEntry({ amount: "Rs. 2,500", endDate: "2024-06-01", startDate: "2024-05-20" }).amount).toBe(2500);
+    expect(validateEntry({ amount: "(500)", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
+  });
+});
+
+describe("Excel cleaner", () => {
+  const grid = [
+    ["name ", "amount", "", "amount"],
+    ["  Ravi  Kumar ", "₹1,200", null, "(50)"],
+    [null, "", "", null],
+    ["ravi kumar", "1200", null, "-50"],
+    ["Asha", "001234", null, 0],
+  ];
+  it("cleans and reports before/after counts", () => {
+    const { grid: out, stats } = cleanGrid(grid, DEFAULT_OPTIONS);
+    expect(stats.before.dataRows).toBe(4);
+    expect(stats.emptyRowsRemoved).toBe(1);
+    expect(stats.emptyColsRemoved).toBe(1);
+    expect(stats.duplicatesRemoved).toBe(1);
+    expect(stats.after.dataRows).toBe(2);
+    expect(out[0]).toEqual(["Name", "Amount", "Amount (2)"]);
+    expect(out[1]).toEqual(["Ravi Kumar", 1200, -50]);
+    expect(out[2]).toEqual(["Asha", "001234", 0]); // leading zero kept, real zero kept
+  });
+  it("does nothing destructive with all options off", () => {
+    const off = { trim: false, removeEmptyRows: false, removeEmptyCols: false, removeDuplicates: false, convertNumbers: false, tidyHeaders: false };
+    expect(cleanGrid(grid, off).stats.after.dataRows).toBe(4);
+  });
+});
+
+describe("Income Tax Old vs New Regime", () => {
+  it("applies 87A rebate to make FY 2025-26 New Regime zero up to ₹12.75L salaried", () => {
+    const res = computeIncomeTax({
+      fy: "2025-26",
+      ageGroup: "below60",
+      salaried: true,
+      salaryIncome: 1_275_000,
+      otherIncome: 0,
+      hraExemption: 0,
+      sec80C: 0,
+      sec80CCD1B: 0,
+      sec80CCD2: 0,
+      sec80D: 0,
+      sec24b: 0,
+      otherDeductions: 0,
+    });
+    expect(res.newRegime.taxableIncome).toBe(1_200_000);
+    expect(res.newRegime.totalTax).toBe(0);
+    expect(res.recommended).toBe("new");
+  });
+
+  it("applies marginal relief just above ₹12L taxable income in FY 2025-26 New Regime", () => {
+    const res = computeIncomeTax({
+      fy: "2025-26",
+      ageGroup: "below60",
+      salaried: false,
+      salaryIncome: 0,
+      otherIncome: 1_210_000,
+      hraExemption: 0,
+      sec80C: 0,
+      sec80CCD1B: 0,
+      sec80CCD2: 0,
+      sec80D: 0,
+      sec24b: 0,
+      otherDeductions: 0,
+    });
+    expect(res.newRegime.taxAfterRebate).toBe(10_000);
+    expect(res.newRegime.totalTax).toBe(10_400);
+  });
+
+  it("rejects negative inputs in validation", () => {
+    const v = validateTaxFields({ ...EMPTY_TAX_FIELDS, salaryIncome: "-500" });
+    expect(v.errors.salaryIncome).toBeDefined();
+  });
+
+  it("supports Tax Year 2026-27 under Income-tax Act, 2025 without AY 2027-28 label", () => {
+    const meta = getTaxPeriodMeta("2026-27");
+    expect(meta.actName).toBe("Income-tax Act, 2025");
+    expect(meta.periodLabel).toBe("Tax Year 2026-27");
+    expect(meta.periodLabel).not.toContain("AY");
+    expect(meta.stdDeductionSection).toBe("Sec 19");
+    expect(meta.rebateSection).toBe("Sec 156");
+
+    const res = computeIncomeTax({
+      fy: "2026-27",
+      ageGroup: "below60",
+      salaried: true,
+      salaryIncome: 1_275_000,
+      otherIncome: 0,
+      hraExemption: 0,
+      sec80C: 0,
+      sec80CCD1B: 0,
+      sec80CCD2: 0,
+      sec80D: 0,
+      sec24b: 0,
+      otherDeductions: 0,
+    });
+    expect(res.meta.actName).toBe("Income-tax Act, 2025");
+    expect(res.newRegime.standardDeduction).toBe(75_000);
+    expect(res.newRegime.taxableIncome).toBe(1_200_000);
+    expect(res.newRegime.rebate87A).toBe(60_000);
+    expect(res.newRegime.totalTax).toBe(0);
+  });
+});
+
+describe("TDS Interest & Section 234E Late Fee", () => {
+  it("computes default due dates including March 30 April rule", () => {
+    expect(defaultTdsDueDate("2024-05-15")).toBe("2024-06-07");
+    expect(defaultTdsDueDate("2025-03-20")).toBe("2025-04-30");
+    expect(defaultReturnDueDate(2024, "Q4")).toBe("2025-05-31");
+  });
+
+  it("computes 1.5% p.m. from date of deduction when paid after due date (TRACES method)", () => {
+    expect(countTdsMonths("2024-05-15", "2024-06-10", "traces")).toBe(2);
+    const w = computeTdsInterest({
+      id: "1",
+      section: "194C",
+      tdsAmount: 10_000,
+      deductibleDate: "2024-05-15",
+      deductionDate: "2024-05-15",
+      dueDate: "2024-06-07",
+      paymentDate: "2024-06-10",
+      monthMethod: "traces",
+    });
+    expect(w.lateDeductionMonths).toBe(0);
+    expect(w.latePaymentMonths).toBe(2);
+    expect(w.totalInterest).toBe(300);
+  });
+
+  it("returns 0 late payment interest if paid on or before due date", () => {
+    const w = computeTdsInterest({
+      id: "2",
+      section: "194J",
+      tdsAmount: 10_000,
+      deductibleDate: "2024-05-15",
+      deductionDate: "2024-05-15",
+      dueDate: "2024-06-07",
+      paymentDate: "2024-06-07",
+      monthMethod: "traces",
+    });
+    expect(w.totalInterest).toBe(0);
+    expect(validateTdsEntry({ tdsAmount: "0", deductibleDate: "2024-05-01", deductionDate: "2024-05-01", dueDate: "2024-06-07", paymentDate: "2024-06-07" }).errors.tdsAmount).toBeDefined();
+  });
+
+  it("caps Section 234E fee at total TDS amount and rejects negative TDS", () => {
+    const r1 = computeLateFee234E(5_000, "2024-07-31", "2024-09-19"); // 50 days * 200 = 10,000 -> capped at 5,000
+    expect(r1?.delayDays).toBe(50);
+    expect(r1?.lateFee234E).toBe(5_000);
+    expect(r1?.cappedByTds).toBe(true);
+    expect(computeLateFee234E(-100, "2024-07-31", "2024-09-19")).toBeNull();
+  });
+});
+
+describe("GST Invoice & GSTIN Validator", () => {
+  it("validates official GSTIN checksum and catches tampered 15th char", () => {
+    expect(computeGstinChecksum("27AAPFU0939F1Z")).toBe("V");
+    expect(validateGstin("27AAPFU0939F1ZV").valid).toBe(true);
+    expect(validateGstin("27AAPFU0939F1ZX").valid).toBe(false);
+    expect(validateGstin("98AAPFU0939F1ZV").valid).toBe(false); // invalid state code
+  });
+
+  it("catches inter-state CGST/SGST error and duplicate invoices", () => {
+    const interState = validateInvoiceRow({
+      rowNum: 2,
+      supplierGstin: "27AAPFU0939F1ZV",
+      recipientGstin: "29AAPFU0939F1Z" + computeGstinChecksum("29AAPFU0939F1Z")!,
+      invoiceNo: "INV-1",
+      invoiceDate: "2024-05-12",
+      taxableValue: 10000,
+      gstRate: 18,
+      cgst: 900,
+      sgst: 900,
+      igst: 0,
+    });
+    expect(interState.status).toBe("error");
+    expect(interState.errors.some((e) => e.includes("Inter-state"))).toBe(true);
+
+    const batch = validateInvoiceBatch([
+      {
+        rowNum: 2,
+        supplierGstin: "27AAPFU0939F1ZV",
+        recipientGstin: "27AAPFU0939F1ZV",
+        invoiceNo: "INV-10",
+        invoiceDate: "2024-05-12",
+        taxableValue: 10000,
+        gstRate: 18,
+        cgst: 900,
+        sgst: 900,
+        igst: 0,
+      },
+      {
+        rowNum: 3,
+        supplierGstin: "27AAPFU0939F1ZV",
+        recipientGstin: "27AAPFU0939F1ZV",
+        invoiceNo: "inv-10",
+        invoiceDate: "2024-05-15",
+        taxableValue: 5000,
+        gstRate: 18,
+        cgst: 450,
+        sgst: 450,
+        igst: 0,
+      },
+    ]);
+    expect(batch[0]?.status).toBe("valid");
+    expect(batch[1]?.status).toBe("error");
+    expect(batch[1]?.errors.some((e) => e.includes("Duplicate invoice"))).toBe(true);
+  });
+
+  it("respects exact 0 tolerance and Place of Supply overrides", () => {
+    expect(parseTolerance("0")).toBe(0);
+    expect(parseTolerance("")).toBe(1);
+    expect(parseTolerance("-1")).toBeNull();
+    expect(normalizePosState("Karnataka")).toBe("29");
+    expect(normalizePosState("29")).toBe("29");
+
+    const exactZeroTol = validateInvoiceRow(
+      {
+        rowNum: 1,
+        supplierGstin: "27AAPFU0939F1ZV",
+        recipientGstin: "27AAACA5600B1Z5",
+        invoiceNo: "INV-Z1",
+        invoiceDate: "2024-05-12",
+        taxableValue: 10000,
+        gstRate: 18,
+        cgst: 900.2,
+        sgst: 900.2,
+        igst: 0,
+      },
+      0,
+    );
+    expect(exactZeroTol.status).toBe("error");
+
+    const b2cInterStatePos = validateInvoiceRow({
+      rowNum: 2,
+      supplierGstin: "27AAPFU0939F1ZV",
+      recipientGstin: "",
+      placeOfSupplyState: "Karnataka",
+      invoiceNo: "INV-POS-1",
+      invoiceDate: "2024-05-12",
+      taxableValue: 10000,
+      gstRate: 18,
+      cgst: 0,
+      sgst: 0,
+      igst: 1800,
+    });
+    expect(b2cInterStatePos.status).toBe("warning"); // B2C warning only, no POS error
+    expect(b2cInterStatePos.supplyType).toBe("inter");
+    expect(b2cInterStatePos.posStateCode).toBe("29");
+  });
+});
+
+describe("GSTR-2B vs Purchase Register Reconciliation", () => {
+  it("normalizes flexible GST portal and Indian date formats", () => {
+    expect(normalizeFlexibleDate("12-May-2024")).toBe("2024-05-12");
+    expect(normalizeFlexibleDate("14/05/2024")).toBe("2024-05-14");
+    expect(normalizeFlexibleDate("2024-05-20")).toBe("2024-05-20");
+    expect(normalizeFlexibleDate("31-Feb-2024")).toBeNull();
+  });
+
+  it("detects banner-offset headers and reconciles sample 2B vs Purchase Register accurately", () => {
+    const g2bWithBanner = [["GSTR-2B B2B Statement"], ["Period: May 2024"], ...SAMPLE_GSTR2B_ROWS];
+    const hdrIdx = detectHeaderRowIndex(g2bWithBanner);
+    expect(hdrIdx).toBe(2);
+    const g2bMap = detectReconColumns((g2bWithBanner[hdrIdx] ?? []).map(String));
+    const booksMap = detectReconColumns(SAMPLE_PURCHASE_ROWS[0]!.map(String));
+
+    const g2bRecs = extractRecordsFromRows(g2bWithBanner, hdrIdx, g2bMap, "B2B");
+    const bookRecs = extractRecordsFromRows(SAMPLE_PURCHASE_ROWS, 0, booksMap, "Purchase Register");
+    const res = reconcileGstr2b(bookRecs, g2bRecs, 1);
+
+    expect(res.summary.counts.exact_match).toBe(3); // INV-2024-001, ALA/045 (RCM), CN-2024-01
+    expect(res.summary.counts.possible_variation).toBe(1); // SL/24/0089 vs SL-24-89
+    expect(res.summary.counts.taxable_mismatch).toBe(1); // MOS-102 (40k vs 42k)
+    expect(res.summary.counts.only_in_books).toBe(1); // ZSM-501
+    expect(res.summary.counts.only_in_2b).toBe(1); // BP-778
+
+    const rcmItem = res.items.find((i) => i.invoiceNo === "ALA/045");
+    expect(rcmItem?.reviewNotes.some((n) => n.includes("Reverse Charge"))).toBe(true);
+    const cnItem = res.items.find((i) => i.invoiceNo === "CN-2024-01");
+    expect(cnItem?.status).toBe("exact_match");
+    expect(cnItem?.reviewNotes.some((n) => n.includes("Credit Note"))).toBe(true);
+  });
+
+  it("flags tax-head mismatch, duplicates, B2BA amendments and missing GSTINs for review", () => {
+    const books = [
+      { rowNum: 2, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-1", invoiceDate: "2024-05-01", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 10000, igstRaw: 1800, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
+      { rowNum: 3, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "DUP-1", invoiceDate: "2024-05-02", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 5000, igstRaw: 0, cgstRaw: 450, sgstRaw: 450, cessRaw: 0 },
+      { rowNum: 4, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "dup-1", invoiceDate: "2024-05-02", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 5000, igstRaw: 0, cgstRaw: 450, sgstRaw: 450, cessRaw: 0 },
+      { rowNum: 5, sheetName: "Books", gstin: "", supplierName: "Missing", invoiceNo: "INV-9", invoiceDate: "2024-05-03", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 2000, igstRaw: 0, cgstRaw: 180, sgstRaw: 180, cessRaw: 0 },
+    ];
+    const g2b = [
+      { rowNum: 2, sheetName: "B2B", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-1", invoiceDate: "2024-05-01", docTypeRaw: "Regular", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 10000, igstRaw: 0, cgstRaw: 900, sgstRaw: 900, cessRaw: 0 },
+      { rowNum: 3, sheetName: "B2BA", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-2", invoiceDate: "2024-05-04", docTypeRaw: "Amended", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 8000, igstRaw: 0, cgstRaw: 720, sgstRaw: 720, cessRaw: 0 },
+    ];
+    const res = reconcileGstr2b(books, g2b, 0);
+    expect(res.summary.counts.tax_mismatch).toBe(1);
+    expect(res.summary.counts.duplicate).toBe(2);
+    expect(res.summary.counts.review_required).toBe(2); // blank GSTIN + B2BA amendment
+  });
+});
+
+describe("Trial Balance & Ledger Scrutiny Helper", () => {
+  it("detects Trial Balance out-of-balance, negative cash/bank, suspense and unusual signs without running voucher checks", () => {
+    const map = detectScrutinyColumns(SAMPLE_TB_ROWS[0]!.map(String));
+    expect(suggestScrutinyMode(map)).toBe("trial_balance");
+    const rows = extractAndNormalizeScrutinyRows(SAMPLE_TB_ROWS, 0, map, "trial_balance");
+    const res = runLedgerScrutiny(rows, "trial_balance", DEFAULT_TB_THRESHOLDS);
+
+    expect(res.summary.voucherChecksApplied).toBe(false);
+    expect(res.summary.isBalanced).toBe(false);
+    expect(res.summary.countsByRule.trial_balance_diff).toBe(1);
+    expect(res.summary.countsByRule.negative_cash_bank).toBe(2); // Cash in Hand Cr & HDFC Bank Cr
+    expect(res.summary.countsByRule.unusual_balance_sign).toBeGreaterThanOrEqual(2); // Suspense + Capital Dr
+    expect(res.summary.countsByRule.weekend_transaction).toBe(0);
+    expect(res.summary.countsByRule.cash_40a3_screen).toBe(0);
+  });
+
+  it("detects duplicate vouchers, weekend dates, single and split Sec 40A(3) cash payments, and round figures in Ledger mode", () => {
+    const map = detectScrutinyColumns(SAMPLE_LEDGER_ROWS[0]!.map(String));
+    expect(suggestScrutinyMode(map)).toBe("ledger_vouchers");
+    const rows = extractAndNormalizeScrutinyRows(SAMPLE_LEDGER_ROWS, 0, map, "ledger_vouchers");
+    const res = runLedgerScrutiny(rows, "ledger_vouchers", DEFAULT_LEDGER_THRESHOLDS);
+
+    expect(res.summary.voucherChecksApplied).toBe(true);
+    expect(res.summary.countsByRule.duplicate_voucher).toBe(2); // PMT-104 twice
+    // 2024-05-05 (Sun), 2024-05-12 (Sun), 2024-05-19 (Sun) -> 3 Sunday transactions
+    expect(res.summary.countsByRule.weekend_transaction).toBe(3);
+    // Single cash expenditure > 10k (PMT-101 18,500) + same-day split Office Stationery Mart (6,000 + 5,500 = 11,500);
+    // Cash receipt REC-088 (25,000) is NOT expenditure u/s 40A(3) and is checked under 269ST instead.
+    expect(res.summary.countsByRule.cash_40a3_screen).toBe(2);
+    expect(res.summary.countsByRule.round_figure).toBeGreaterThanOrEqual(3);
+    expect(res.summary.countsByRule.high_value).toBe(2); // 250,000 twice
+
+    const cashReceiptFlag = res.exceptions.find((e) => e.voucherNo === "REC-088" && e.rule === "cash_40a3_screen");
+    expect(cashReceiptFlag).toBeUndefined();
+
+    // Ensure NEFT payment is NOT flagged as 40A(3) cash
+    const neftCashFlag = res.exceptions.find((e) => e.voucherNo === "PMT-104" && e.rule === "cash_40a3_screen");
+    expect(neftCashFlag).toBeUndefined();
+  });
+
+  it("flags blank/invalid dates and respects Sunday-only weekend configuration", () => {
+    const badRows = [
+      ["Date", "Voucher No", "Account", "Debit", "Credit"],
+      ["", "V-1", "Travel", 5000, 0],
+      ["2024-05-11", "V-2", "Travel", 5000, 0], // Saturday
+      ["2024-05-12", "V-3", "Travel", "abc", 0], // Sunday + invalid debit
+    ];
+    const map = detectScrutinyColumns(badRows[0]!.map(String));
+    const norm = extractAndNormalizeScrutinyRows(badRows, 0, map, "ledger_vouchers");
+    const sunOnly = runLedgerScrutiny(norm, "ledger_vouchers", {
+      ...DEFAULT_LEDGER_THRESHOLDS,
+      weekendRule: "sunday_only",
+    });
+    expect(sunOnly.summary.countsByRule.weekend_transaction).toBe(1); // Only 2024-05-12 Sunday, not Saturday
+    expect(sunOnly.summary.countsByRule.data_issue).toBe(2); // blank date + "abc" debit
+  });
+});
+
+describe("Bank Statement PDF to Excel", () => {
+  it("normalizes Indian bank dates and rejects invalid calendar dates", () => {
+    expect(normalizeBankDate("05/04/2025")).toBe("2025-04-05");
+    expect(normalizeBankDate("14-Apr-2025")).toBe("2025-04-14");
+    expect(normalizeBankDate("29 Feb 2024")).toBe("2024-02-29");
+    expect(normalizeBankDate("31/02/2025")).toBeNull();
+    expect(normalizeBankDate("29/02/2025")).toBeNull();
+  });
+
+  it("extracts multi-page sample transactions, reconciles opening/closing balances, and flags OCR rows", () => {
+    const res = parseBankStatementLines(SAMPLE_BANK_STATEMENT_LINES, { bankFormat: "hdfc" });
+    expect(res.metadata.pagesProcessed).toBe(2);
+    expect(res.metadata.ocrPagesCount).toBe(1);
+    expect(res.metadata.openingBalancePrinted).toBe(250000);
+    expect(res.metadata.closingBalancePrinted).toBe(324830);
+    expect(res.transactions).toHaveLength(5);
+
+    expect(res.summary.totalCredit).toBe(130000);
+    expect(res.summary.totalDebit).toBe(55170);
+    expect(res.summary.expectedClosingBalance).toBe(324830);
+    expect(res.summary.closingDifference).toBe(0);
+    expect(res.summary.mathReconciles).toBe(true);
+    expect(res.summary.sequenceBreakCount).toBe(0);
+    // Low-confidence OCR row (confidence 64 < 75) should be flagged for manual review
+    expect(res.summary.uncertainCount).toBe(1);
+    expect(res.transactions[4]!.uncertain).toBe(true);
+    expect(res.transactions[4]!.source).toBe("ocr");
+  });
+
+  it("detects running balance breaks, handles wrapped narrations, and recalculates after manual edit", () => {
+    const res = parseBankStatementLines([
+      { page: 1, text: "Opening Balance: 10,000.00" },
+      { page: 1, text: "01/04/2025 NEFT CR-CUSTOMER A 5,000.00 Cr 15,000.00" },
+      { page: 1, text: "INV NO 101 AND 102" }, // wrapped narration line
+      { page: 1, text: "02/04/2025 CHQ PAID-VENDOR B 2,000.00 Dr 11,500.00" }, // wrong balance (expected 13,000)
+      { page: 1, text: "Closing Balance: 13,000.00" },
+    ]);
+
+    expect(res.transactions).toHaveLength(2);
+    expect(res.transactions[0]!.narration).toContain("INV NO 101 AND 102");
+    expect(res.summary.sequenceBreakCount).toBe(1);
+    expect(res.summary.mathReconciles).toBe(false);
+    expect(res.transactions[1]!.balanceMismatch).toBe(true);
+    expect(res.transactions[1]!.expectedBalance).toBe(13000);
+
+    // Fix the balance manually like a user editing inline
+    const fixedRows = res.transactions.map((t, i) => (i === 1 ? { ...t, balance: 13000 } : t));
+    const rechecked = reconcileBankTransactions(fixedRows, {
+      openingBalancePrinted: 10000,
+      closingBalancePrinted: 13000,
+    });
+    expect(rechecked.summary.sequenceBreakCount).toBe(0);
+    expect(rechecked.summary.mathReconciles).toBe(true);
+  });
+
+  it("never invents missing values and builds a BOM UTF-8 CSV", () => {
+    const bad = parseBankStatementLines([{ page: 1, text: "05/04/2025 UNREADABLE LINE WITHOUT AMOUNTS" }]);
+    expect(bad.transactions).toHaveLength(1);
+    expect(bad.transactions[0]!.debit).toBeNull();
+    expect(bad.transactions[0]!.credit).toBeNull();
+    expect(bad.transactions[0]!.balance).toBeNull();
+    expect(bad.transactions[0]!.uncertain).toBe(true);
+
+    const csv = buildBankStatementCsv(bad.transactions);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain("Needs Review");
+  });
+});
+
+describe("PDF Merge, Split and Compress", () => {
+  it("parses valid page ranges and rejects out-of-bounds or descending ranges", () => {
+    expect(parsePageRanges("1-3, 5", 6)).toEqual({
+      ok: true,
+      groups: [[0, 1, 2, 4]],
+      flatPages: [0, 1, 2, 4],
+    });
+    expect(parsePageRanges("1-2; 4-5", 5)).toEqual({
+      ok: true,
+      groups: [
+        [0, 1],
+        [3, 4],
+      ],
+      flatPages: [0, 1, 3, 4],
+    });
+    expect(parsePageRanges("4-2", 5).ok).toBe(false);
+    expect(parsePageRanges("1-7", 5).ok).toBe(false);
+    expect(parsePageRanges("", 5).ok).toBe(false);
+    expect(buildFixedSplitRanges(5, 2)).toEqual([[0, 1], [2, 3], [4]]);
+  });
+
+  it("evaluates compression honestly without falsely claiming target met", () => {
+    const failedTarget = evaluateCompressionResult(1_000_000, 600_000, 400_000);
+    expect(failedTarget.shrank).toBe(true);
+    expect(failedTarget.targetMet).toBe(false);
+    expect(failedTarget.honestSummary).toContain("did NOT reach the target");
+
+    const grew = evaluateCompressionResult(50_000, 58_000, null);
+    expect(grew.shrank).toBe(false);
+    expect(grew.honestSummary).toContain("larger than the original");
+
+    const metTarget = evaluateCompressionResult(1_000_000, 350_000, 400_000);
+    expect(metTarget.targetMet).toBe(true);
+  });
+
+  it("merges, splits, reorders, rotates, and safely rejects corrupted PDFs in memory", async () => {
+    const pdfA = await createSampleMultiPagePdf("Doc A", 2);
+    const pdfB = await createSampleMultiPagePdf("Doc B", 3);
+
+    const merged = await mergePdfBuffers([
+      { name: "a.pdf", bytes: pdfA },
+      { name: "b.pdf", bytes: pdfB },
+    ]);
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(merged.totalPages).toBe(5);
+
+    const split = await splitOrExtractPdf(merged.bytes, [[0, 1], [2, 3, 4]], "combined.pdf");
+    expect(split.ok).toBe(true);
+    if (!split.ok) return;
+    expect(split.files).toHaveLength(2);
+    expect(split.files[0]!.pageCount).toBe(2);
+    expect(split.files[1]!.pageCount).toBe(3);
+
+    // Reorder reversed first 2 pages and rotate page 1 by 90 degrees
+    const rotated = await reorderAndRotatePdf(merged.bytes, [
+      { originalIndex: 1, rotateDeltaDeg: 90 },
+      { originalIndex: 0, rotateDeltaDeg: 180 },
+    ]);
+    expect(rotated.ok).toBe(true);
+    if (!rotated.ok) return;
+    expect(rotated.pageCount).toBe(2);
+
+    const loadedRotated = await loadPdfSafely(rotated.bytes, "rotated.pdf");
+    expect(loadedRotated.ok).toBe(true);
+    if (loadedRotated.ok) {
+      expect(loadedRotated.doc.getPage(0).getRotation().angle).toBe(90);
+      expect(loadedRotated.doc.getPage(1).getRotation().angle).toBe(180);
+    }
+
+    const lossless = await compressPdfLossless(merged.bytes, null, "merged.pdf");
+    expect(lossless.ok).toBe(true);
+
+    // Corrupted bytes rejected cleanly
+    const corrupt = await loadPdfSafely(new Uint8Array([1, 2, 3, 4]), "bad.pdf");
+    expect(corrupt.ok).toBe(false);
+
+    // Sample bank statement PDF generator produces valid readable PDF bytes
+    const sampleBankPdf = await createSampleBankStatementPdf();
+    const loadedBank = await loadPdfSafely(sampleBankPdf, "sample-bank.pdf");
+    expect(loadedBank.ok).toBe(true);
+    if (loadedBank.ok) expect(loadedBank.pageCount).toBe(2);
+
+    // Reject empty 0-byte PDF and genuine 0-page PDF cleanly
+    const loadedZeroByte = await loadPdfSafely(new Uint8Array(0), "zero.pdf");
+    expect(loadedZeroByte.ok).toBe(false);
+
+    const zeroPagePdf = new TextEncoder().encode(
+      `%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer << /Size 3 /Root 1 0 R >>\nstartxref\n110\n%%EOF`,
+    );
+    const loadedEmpty = await loadPdfSafely(zeroPagePdf, "empty.pdf");
+    expect(loadedEmpty.ok).toBe(false);
+
+    // Negative rotation normalization (-90 deg -> 270 deg)
+    const negRot = await reorderAndRotatePdf(pdfA, [{ originalIndex: 0, rotateDeltaDeg: -90 }]);
+    expect(negRot.ok).toBe(true);
+    if (negRot.ok) {
+      const checkDoc = await loadPdfSafely(negRot.bytes, "neg-rot.pdf");
+      expect(checkDoc.ok).toBe(true);
+      if (checkDoc.ok) expect(checkDoc.doc.getPage(0).getRotation().angle).toBe(270);
+    }
+  });
+});
+
+describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
+  it("flags negative quick assets in Financial Ratios when inventory exceeds current assets", () => {
+    const res = validateRatioInputs({ ...SAMPLE_INPUTS, currentAssets: "200000", inventory: "250000" });
+    expect(res.warnings.some((w) => w.includes("quick assets are negative"))).toBe(true);
+  });
+
+  it("distinguishes historical vs current FY metadata and presets in GST Interest", () => {
+    expect(getGstFyMeta(2017).isHistorical).toBe(true);
+    expect(getGstFyMeta(2017).classificationLabel).toContain("Historical");
+    expect(getGstFyMeta(2020).isHistorical).toBe(true);
+    expect(getGstFyMeta(2025).isHistorical).toBe(false);
+    expect(getGstFyMeta(2025).classificationLabel).toContain("Current");
+    expect(GST_RETURN_SCHEMES.map((s) => s.dueDay)).toEqual([20, 22, 24, null]);
+  });
+
+  it("preserves phone numbers, 12+ digit numeric IDs as text, and cleans 2,000 rows fast in Excel Cleaner", () => {
+    const { grid, stats } = cleanGrid(
+      [
+        ["party", "aadhaar", "phone", "amount"],
+        ["Alpha", "123456789012", "+919876543210", "₹4,500"],
+        ["Beta", "00123456789012", "4200000000001234", "-100.50"],
+      ],
+      DEFAULT_OPTIONS,
+    );
+    expect(grid[1]).toEqual(["Alpha", "123456789012", "+919876543210", 4500]);
+    expect(grid[2]).toEqual(["Beta", "00123456789012", "4200000000001234", -100.5]);
+    expect(stats.numbersConverted).toBe(2);
+
+    const largeGrid = [["Party", "Amount"]];
+    for (let i = 0; i < 2000; i++) {
+      largeGrid.push([`Party ${i}`, `₹${i + 1},000`]);
+    }
+    const largeRes = cleanGrid(largeGrid, DEFAULT_OPTIONS);
+    expect(largeRes.stats.after.dataRows).toBe(2000);
+    expect(largeRes.stats.numbersConverted).toBe(2000);
+  });
+
+  it("enforces salaried requirement for 80CCD(2)/HRA, clamps displayed deductions, and applies Sec 288B rounding in Income Tax", () => {
+    const nonSalaried = computeIncomeTax({
+      fy: "2025-26",
+      ageGroup: "below60",
+      salaried: false,
+      salaryIncome: 0,
+      otherIncome: 1_500_000,
+      hraExemption: 120_000,
+      sec80C: 150_000,
+      sec80CCD1B: 0,
+      sec80CCD2: 80_000,
+      sec80D: 0,
+      sec24b: 0,
+      otherDeductions: 0,
+    });
+    expect(nonSalaried.newRegime.chapter6ADeductions).toBe(0);
+    expect(nonSalaried.oldRegime.chapter6ADeductions).toBe(150_000);
+    expect(nonSalaried.oldRegime.totalTax % 10).toBe(0);
+
+    const clamped = computeIncomeTax({
+      fy: "2025-26",
+      ageGroup: "below60",
+      salaried: true,
+      salaryIncome: 200_000,
+      otherIncome: 0,
+      hraExemption: 150_000,
+      sec80C: 150_000,
+      sec80CCD1B: 50_000,
+      sec80CCD2: 50_000,
+      sec80D: 25_000,
+      sec24b: 200_000,
+      otherDeductions: 0,
+    });
+    expect(clamped.oldRegime.grossIncome - clamped.oldRegime.standardDeduction - clamped.oldRegime.chapter6ADeductions).toBe(
+      clamped.oldRegime.taxableIncome,
+    );
+    expect(clamped.newRegime.grossIncome - clamped.newRegime.standardDeduction - clamped.newRegime.chapter6ADeductions).toBe(
+      clamped.newRegime.taxableIncome,
+    );
+  });
+
+  it("caps Section 234E late fee at ₹0 when total TDS deducted is ₹0", () => {
+    const zeroTdsFee = computeLateFee234E(0, "2024-07-31", "2024-08-20");
+    expect(zeroTdsFee).not.toBeNull();
+    expect(zeroTdsFee?.delayDays).toBe(20);
+    expect(zeroTdsFee?.lateFee234E).toBe(0);
+    expect(zeroTdsFee?.cappedByTds).toBe(true);
+  });
+
+  it("handles DD-MMM-YYYY dates, omitted GST rates, and simultaneous IGST+CGST without POS in GST Validator", () => {
+    expect(normalizeInvoiceDate("12-May-2024")).toBe("2024-05-12");
+
+    const omittedRate = validateInvoiceRow({
+      rowNum: 1,
+      supplierGstin: "27AAPFU0939F1ZV",
+      recipientGstin: "27AAPFU0939F1ZV",
+      invoiceNo: "INV-NORATE",
+      invoiceDate: "12-May-2024",
+      taxableValue: 10000,
+      cgst: 900,
+      sgst: 900,
+      igst: 0,
+    });
+    expect(omittedRate.gstRate).toBe(18);
+    expect(omittedRate.status).toBe("warning");
+    expect(omittedRate.errors).toHaveLength(0);
+
+    const mixedHeadsNoPos = validateInvoiceRow({
+      rowNum: 2,
+      supplierGstin: "27AAPFU0939F1ZV",
+      recipientGstin: "",
+      invoiceNo: "INV-MIXED",
+      invoiceDate: "2024-05-12",
+      taxableValue: 10000,
+      gstRate: 18,
+      cgst: 900,
+      sgst: 0,
+      igst: 900,
+    });
+    expect(mixedHeadsNoPos.status).toBe("error");
+    expect(mixedHeadsNoPos.errors.some((e) => e.includes("Simultaneous IGST and CGST/SGST"))).toBe(true);
+  });
+
+  it("supports multi-sheet 2B identification, padded Total skipping, credit-note variations, and 1,500-row recon", () => {
+    expect(isGstr2bTransactionSheet("B2B")).toBe(true);
+    expect(isGstr2bTransactionSheet("CDNR")).toBe(true);
+    expect(isGstr2bTransactionSheet("Summary")).toBe(false);
+
+    const rowsWithTotal = [
+      ["GSTIN", "Invoice No", "Invoice Date", "Taxable Value", "IGST", "CGST", "SGST"],
+      ["27AAPFU0939F1ZV", "INV-1", "2024-05-10", 10000, 0, 900, 900],
+      ["  Total ", "", "", 10000, 0, 900, 900],
+    ];
+    const map = detectReconColumns(rowsWithTotal[0]!.map(String));
+    const extracted = extractRecordsFromRows(rowsWithTotal, 0, map, "B2B");
+    expect(extracted).toHaveLength(1);
+
+    // Credit note with loose invoice no match (CN/24/01 vs CN-24-01) and negative book sign
+    const cnBooks = [
+      { rowNum: 2, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "S", invoiceNo: "CN/24/01", invoiceDate: "2024-05-10", docTypeRaw: "Credit Note", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: -5000, igstRaw: -900, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
+    ];
+    const cn2b = [
+      { rowNum: 2, sheetName: "CDNR", gstin: "27AAPFU0939F1ZV", supplierName: "S", invoiceNo: "CN-24-01", invoiceDate: "2024-05-10", docTypeRaw: "Credit Note", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 5000, igstRaw: 900, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
+    ];
+    const cnRes = reconcileGstr2b(cnBooks, cn2b, 1);
+    expect(cnRes.summary.counts.possible_variation).toBe(1);
+    expect(cnRes.items[0]!.diffTaxable).toBe(0);
+
+    // 1,500-row performance test
+    const bulkBooks = Array.from({ length: 1500 }, (_, i) => ({
+      rowNum: i + 2,
+      sheetName: "Books",
+      gstin: "27AAPFU0939F1ZV",
+      supplierName: "Bulk Supplier",
+      invoiceNo: `INV-${i + 1}`,
+      invoiceDate: "2024-05-01",
+      docTypeRaw: "Invoice",
+      reverseChargeRaw: "",
+      itcAvailabilityRaw: "",
+      taxableValueRaw: 1000,
+      igstRaw: 180,
+      cgstRaw: 0,
+      sgstRaw: 0,
+      cessRaw: 0,
+    }));
+    const bulkRes = reconcileGstr2b(bulkBooks, bulkBooks, 1);
+    expect(bulkRes.summary.counts.exact_match).toBe(1500);
+  });
+
+  it("flags Sec 269ST cash receipts >= ₹2,00,000 and skips ledger subtotal rows cleanly", () => {
+    const ledgerRows = [
+      ["Date", "Voucher No", "Voucher Type", "Account", "Particulars", "Payment Mode", "Debit", "Credit"],
+      ["2024-05-10", "REC-501", "Receipt", "Customer X", "Cash received from customer", "Cash", 0, 250000],
+      ["", "", "", "Sub Total", "", "", 0, 250000],
+    ];
+    const map = detectScrutinyColumns(ledgerRows[0]!.map(String));
+    const norm = extractAndNormalizeScrutinyRows(ledgerRows, 0, map, "ledger_vouchers");
+    expect(norm).toHaveLength(1);
+    const res = runLedgerScrutiny(norm, "ledger_vouchers", DEFAULT_LEDGER_THRESHOLDS);
+    expect(res.summary.countsByRule.cash_269st_screen).toBe(1);
+    expect(res.summary.countsByRule.cash_40a3_screen).toBe(0);
+  });
+
+  it("parses positional Dr/Cr bank columns (Kotak/HDFC zero opposite columns) and standalone Dr/Cr fallback", () => {
+    const lines = [
+      {
+        page: 1,
+        text: "Date Description Amount Dr/Cr Balance",
+        tokens: [
+          { x: 20, text: "Date" },
+          { x: 100, text: "Description" },
+          { x: 320, text: "Amount" },
+          { x: 380, text: "Dr/Cr" },
+          { x: 450, text: "Balance" },
+        ],
+      },
+      {
+        page: 1,
+        text: "01/04/2025 Opening Receipt 5,000.00 Cr 15,000.00",
+        tokens: [
+          { x: 20, text: "01/04/2025" },
+          { x: 100, text: "Opening Receipt" },
+          { x: 320, text: "5,000.00" },
+          { x: 380, text: "Cr" },
+          { x: 450, text: "15,000.00" },
+        ],
+      },
+      {
+        page: 1,
+        text: "02/04/2025 Vendor Transfer 2,000.00 Dr 13,000.00",
+      },
+    ];
+    const parsed = parseBankStatementLines(lines, { bankFormat: "kotak" });
+    expect(parsed.transactions).toHaveLength(2);
+    expect(parsed.transactions[0]!.credit).toBe(5000);
+    expect(parsed.transactions[0]!.debit).toBeNull();
+    expect(parsed.transactions[1]!.debit).toBe(2000);
+    expect(parsed.transactions[1]!.balance).toBe(13000);
+  });
+
+  it("round-trips multi-sheet Excel workbooks via buildWorkbook without truncating numbers or data", async () => {
+    const XLSX = await import("xlsx");
+    const blob = await buildWorkbook([
+      {
+        name: "VeryLongWorksheetNameExceeding31Chars",
+        widths: [20, 15],
+        rows: [
+          ["Party", "Amount"],
+          ["Shree Enterprises", 125430.5],
+          ["Aadhaar ID", "123456789012"],
+        ],
+      },
+    ]);
+    const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+    const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+    expect(wb.SheetNames).toHaveLength(1);
+    expect(wb.SheetNames[0]!.length).toBeLessThanOrEqual(31);
+    const sheetRows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]!]!, { header: 1 });
+    expect(sheetRows[1]).toEqual(["Shree Enterprises", 125430.5]);
+    expect(sheetRows[2]).toEqual(["Aadhaar ID", "123456789012"]);
+  });
+});
+
+
