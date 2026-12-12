@@ -60,6 +60,7 @@ import {
   type WorkbookGrids,
 } from "@/lib/calc/finance-checker";
 import { buildStyledWorkbookBytes } from "@/lib/xlsx-styled";
+import { buildSchedule3Sheets, classifyAsset, classifyLiability, convertToSchedule3, headTotal, sectionTotal } from "@/lib/calc/schedule3";
 
 const r = (id: string) => RATIOS.find((x) => x.id === id)!;
 
@@ -1109,5 +1110,55 @@ describe("Finance Checker", () => {
     const styles = await zip.file("xl/styles.xml")!.async("string");
     expect(styles).toContain('rgb="FFFFC7CE"');
     expect(styles).toContain('rgb="FFC6EFCE"');
+  });
+});
+
+describe("Schedule III Converter", () => {
+  it("classifies proprietor BS lines into Schedule III heads", () => {
+    expect(classifyLiability("Loan from bank")).toBe("ltBorrowings");
+    expect(classifyLiability("Bank Overdraft")).toBe("stBorrowings");
+    expect(classifyLiability("Sundry Creditors")).toBe("tradePayables");
+    expect(classifyLiability("Provision for tax")).toBe("stProvisions");
+    expect(classifyLiability("Outstanding expenses")).toBe("otherCL");
+    expect(classifyAsset("Fixed Assets (as per schedule)")).toBe("ppe");
+    expect(classifyAsset("Closing stock")).toBe("inventories");
+    expect(classifyAsset("Sundry Debtors")).toBe("receivables");
+    expect(classifyAsset("Cash and bank")).toBe("cash");
+    expect(classifyAsset("Security deposit")).toBe("ltLoans");
+    expect(classifyAsset("Prepaid expenses")).toBe("otherCA");
+  });
+
+  it("converts the sample proprietor books and keeps the totals tallied", () => {
+    const r = convertToSchedule3(sampleFinanceBook(false));
+    expect(r.asAt).toBe("31-03-2026");
+    expect(r.warnings).toEqual([]);
+    expect(headTotal(r, "shareCapital")).toBe(500000);
+    expect(headTotal(r, "reserves")).toBe(90000); // 170000 profit - 80000 drawings
+    expect(headTotal(r, "ltBorrowings")).toBe(200000);
+    expect(headTotal(r, "tradePayables")).toBe(60000);
+    expect(r.heads.ppe.map((i) => i.label)).toEqual(["Furniture", "Computers", "Vehicle"]);
+    expect(headTotal(r, "ppe")).toBe(250000);
+    expect(sectionTotal(r, 0)).toBe(850000);
+    expect(sectionTotal(r, 1)).toBe(850000);
+  });
+
+  it("warns when the source books don't tie", () => {
+    const r = convertToSchedule3(sampleFinanceBook(true));
+    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(() => convertToSchedule3([{ name: "Sheet1", grid: [] }])).toThrow(/balance sheet/i);
+  });
+
+  it("links balance sheet amounts to note totals by formula", async () => {
+    const sheets = buildSchedule3Sheets(convertToSchedule3(sampleFinanceBook(false)), "Demo Traders");
+    const bs = sheets[0]!.rows;
+    const shareCap = bs.find((row) => String(row[0]?.v).includes("Share capital"))!;
+    expect(shareCap[1]?.v).toBe(1);
+    expect(shareCap[2]?.f).toMatch(/^Notes!C\d+$/);
+    const notes = sheets[1]!.rows;
+    const ref = Number(shareCap[2]!.f!.slice(7));
+    expect(notes[ref - 1]?.[2]).toMatchObject({ v: 500000, f: expect.stringMatching(/^SUM\(C\d+:C\d+\)$/) });
+    const XLSX = await import("xlsx");
+    const wb = XLSX.read(await buildStyledWorkbookBytes(sheets), { type: "array", cellFormula: true });
+    expect(wb.SheetNames).toEqual(["Balance Sheet", "Notes"]);
   });
 });

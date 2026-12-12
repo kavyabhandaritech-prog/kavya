@@ -16,6 +16,8 @@ export interface CellStyle {
 }
 export interface StyledCell {
   v: string | number | null;
+  /** Excel formula without "=", e.g. "SUM(C5:C9)". v is stored as its cached result. */
+  f?: string;
   s?: CellStyle;
 }
 export interface StyledSheet {
@@ -132,6 +134,11 @@ function sheetXml(sheet: StyledSheet, styles: StyleTable): string {
           const ref = `${colLetter(c)}${r + 1}`;
           const s = styles.xf(cell.s);
           const sAttr = s ? ` s="${s}"` : "";
+          if (cell.f) {
+            const cached =
+              typeof cell.v === "number" && Number.isFinite(cell.v) ? `<v>${cell.v}</v>` : "";
+            return `<c r="${ref}"${sAttr}><f>${esc(cell.f)}</f>${cached}</c>`;
+          }
           if (cell.v === null || cell.v === "") return s ? `<c r="${ref}"${sAttr}/>` : "";
           if (typeof cell.v === "number" && Number.isFinite(cell.v))
             return `<c r="${ref}"${sAttr}><v>${cell.v}</v></c>`;
