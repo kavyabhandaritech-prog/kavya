@@ -12,7 +12,8 @@ export interface CellStyle {
   numFmt?: string; // e.g. "#,##0.00"
   wrap?: boolean;
   align?: "left" | "center" | "right";
-  border?: boolean;
+  /** true = thin grey box; "total" = medium line above, thin line below. */
+  border?: boolean | "total";
 }
 export interface StyledCell {
   v: string | number | null;
@@ -26,6 +27,7 @@ export interface StyledSheet {
   widths?: number[];
   merges?: string[]; // e.g. "A5:C5"
   freezeRows?: number; // rows kept visible at the top
+  fitToWidth?: boolean; // print all columns on one page width
 }
 
 const esc = (s: string) =>
@@ -60,6 +62,7 @@ class StyleTable {
     "<border><left/><right/><top/><bottom/><diagonal/></border>",
     '<border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right>' +
       '<top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border>',
+    '<border><left/><right/><top style="medium"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>',
   ];
   numFmts: string[] = [];
   xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
@@ -89,7 +92,7 @@ class StyleTable {
         )
       : 0;
     const numFmtId = style.numFmt ? 164 + this.indexOf(this.numFmts, style.numFmt) : 0;
-    const borderId = style.border ? 1 : 0;
+    const borderId = style.border === "total" ? 2 : style.border ? 1 : 0;
     const alignment =
       style.wrap || style.align
         ? `<alignment vertical="top"${style.align ? ` horizontal="${style.align}"` : ""}${style.wrap ? ' wrapText="1"' : ""}/>`
@@ -160,10 +163,15 @@ function sheetXml(sheet: StyledSheet, styles: StyleTable): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    (sheet.fitToWidth ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : "") +
     freeze +
     cols +
     `<sheetData>${rows}</sheetData>` +
     merges +
+    (sheet.fitToWidth
+      ? '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
+        '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>'
+      : "") +
     "</worksheet>"
   );
 }
