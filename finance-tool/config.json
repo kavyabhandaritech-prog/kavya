@@ -1,0 +1,100 @@
+{
+  "tolerance": 1.0,
+
+  "sheets": {
+    "bs": ["bs", "balance sheet", "balancesheet"],
+    "pl": ["pl", "p&l", "p & l", "profit and loss", "profit & loss", "trading and pl", "trading & pl"],
+    "capital": ["capital", "capital account", "capital a/c"],
+    "dep": ["dep acc", "dep", "depreciation", "fixed assets", "fa schedule"],
+    "list": ["list", "schedule", "schedules"]
+  },
+
+  "checks": [
+    {
+      "category": "Balance Sheet",
+      "name": "Liabilities total = Assets total",
+      "left": {
+        "sheet": "bs",
+        "labels": [
+          "total liabilities", "total capital and liabilities", "total equity and liabilities",
+          {"label": "total", "occurrence": 1}
+        ]
+      },
+      "right": {
+        "sheet": "bs",
+        "labels": [
+          "total assets",
+          {"label": "total", "occurrence": 2}
+        ]
+      }
+    },
+    {
+      "category": "P&L vs Capital",
+      "name": "Net profit/loss in P&L = profit/loss taken to Capital",
+      "compare_abs": true,
+      "left": {
+        "sheet": "pl",
+        "labels": ["net profit", "net loss", "net profit transferred to capital*", "net loss transferred to capital*",
+                   "net profit*", "net loss*", "profit for the year", "loss for the year"]
+      },
+      "right": {
+        "sheet": "capital",
+        "labels": ["net profit", "net loss", "net profit*", "net loss*", "profit for the year", "loss for the year"]
+      }
+    },
+    {
+      "category": "P&L vs Capital",
+      "name": "Capital closing balance = Capital in Balance Sheet",
+      "left": {
+        "sheet": "capital",
+        "labels": ["balance cd", "closing balance", "closing capital", "balance carried down"]
+      },
+      "right": {
+        "sheet": "bs",
+        "pick": "last",
+        "labels": ["capital", "capital account", "capital ac", "proprietors capital", "proprietor capital", "owners capital"]
+      }
+    },
+    {
+      "category": "Schedules vs BS",
+      "name": "Depreciation schedule closing WDV = Fixed assets in BS",
+      "left": {
+        "sheet": "dep",
+        "pick": "last",
+        "labels": ["total", "grand total"]
+      },
+      "right": {
+        "sheet": "bs",
+        "pick": "last",
+        "labels": ["fixed assets", "fixed assets as per schedule", "fixed assets as per annexure",
+                   "property plant and equipment", "fixed assets*"]
+      }
+    },
+    {
+      "category": "Schedules vs BS",
+      "name": "Debtors list total = Sundry debtors in BS",
+      "left": {
+        "sheet": "list",
+        "labels": ["total debtors", "total sundry debtors", "sundry debtors total", "debtors total", "total trade receivables"]
+      },
+      "right": {
+        "sheet": "bs",
+        "pick": "last",
+        "labels": ["sundry debtors", "debtors", "trade receivables"]
+      }
+    },
+    {
+      "category": "Schedules vs BS",
+      "name": "Creditors list total = Sundry creditors in BS",
+      "left": {
+        "sheet": "list",
+        "labels": ["total creditors", "total sundry creditors", "sundry creditors total", "creditors total", "total trade payables"]
+      },
+      "right": {
+        "sheet": "bs",
+        "pick": "last",
+        "labels": ["sundry creditors", "creditors", "trade payables"]
+      }
+    }
+  ]
+}

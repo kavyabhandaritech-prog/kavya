@@ -1,0 +1,6 @@
+# Client workbooks and generated reports stay local
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+__pycache__/
