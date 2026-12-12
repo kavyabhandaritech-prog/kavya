@@ -76,6 +76,7 @@ describe("App routing", () => {
       "/tools/gst-interest-calculator",
       "/tools/excel-data-cleaner",
       "/tools/finance-checker",
+      "/tools/schedule-iii-converter",
       "/tools/income-tax-calculator",
       "/tools/tds-interest-late-fee",
       "/tools/gst-invoice-validator",
@@ -102,7 +103,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
       "QR & Generators",
       "Professional & Accounting Tools",
     ]);
-    expect(TOOLS.length).toBe(64);
+    expect(TOOLS.length).toBe(65);
     expect(TOOLS.filter((t) => t.category === "Calculators").length).toBe(15);
     expect(TOOLS.filter((t) => t.category === "Text & Writing").length).toBe(12);
     expect(TOOLS.filter((t) => t.category === "QR & Generators").length).toBe(8);
@@ -129,6 +130,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(searchTools("compare two spreadsheets")[0]?.to).toBe("/tools/gstr2b-reconciliation");
     expect(searchTools("check gstin number")[0]?.to).toBe("/tools/gst-invoice-validator");
     expect(searchTools("check balance sheet tallies")[0]?.to).toBe("/tools/finance-checker");
+    expect(searchTools("convert balance sheet to schedule iii")[0]?.to).toBe("/tools/schedule-iii-converter");
   });
 
   it("suggests only matching live tools for PDF, DOCX, Image, Excel, CSV, and none for unsupported files", () => {

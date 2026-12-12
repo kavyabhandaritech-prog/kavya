@@ -12,12 +12,11 @@ import {
   reportFileName,
   runFinanceChecks,
   summarizeChecks,
-  type Cell,
   type CheckResult,
   type CheckStatus,
   type WorkbookGrids,
 } from "@/lib/calc/finance-checker";
-import { dateToIsoLocal } from "@/lib/calc/numbers";
+import { readWorkbookGrids as readWorkbook } from "@/lib/xlsx-read";
 import { downloadBlob } from "@/lib/xlsx-export";
 import { buildStyledWorkbook } from "@/lib/xlsx-styled";
 
@@ -70,41 +69,6 @@ const SHEET_ROLES: [string, string][] = [
   ["Depreciation schedule", "DEP ACC, Depreciation, Fixed Assets"],
   ["Debtor / creditor lists", "LIST, Schedule"],
 ];
-
-async function readWorkbook(f: File): Promise<WorkbookGrids> {
-  const XLSX = await import("xlsx");
-  const wb = XLSX.read(await f.arrayBuffer(), { type: "array", cellDates: true });
-  const book: WorkbookGrids = [];
-  for (const name of wb.SheetNames) {
-    const ws = wb.Sheets[name];
-    const ref = ws?.["!ref"];
-    if (!ws || !ref) {
-      book.push({ name, grid: [] });
-      continue;
-    }
-    // Always start at A1 so reported cell addresses match Excel.
-    const range = XLSX.utils.decode_range(ref);
-    range.s = { r: 0, c: 0 };
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, {
-      header: 1,
-      defval: null,
-      raw: true,
-      blankrows: true,
-      range,
-    });
-    const grid: Cell[][] = rows.map((r) =>
-      r.map((c) =>
-        c instanceof Date
-          ? dateToIsoLocal(c)
-          : typeof c === "string" || typeof c === "number" || typeof c === "boolean"
-            ? c
-            : null,
-      ),
-    );
-    book.push({ name, grid });
-  }
-  return book;
-}
 
 function FinanceCheckerPage() {
   const inputRef = useRef<HTMLInputElement>(null);

@@ -189,6 +189,7 @@ export type ToolRoutePath =
   | "/tools/random-password-generator"
   | "/tools/excel-data-cleaner"
   | "/tools/finance-checker"
+  | "/tools/schedule-iii-converter"
   | "/tools/bank-statement-pdf-to-excel"
   | "/tools/gstr2b-reconciliation"
   | "/tools/gst-invoice-validator"
@@ -844,6 +845,21 @@ export const TOOLS: ToolCatalogItem[] = [
       "verify final accounts",
       "match profit with capital account",
       "check schedules match balance sheet",
+    ],
+  },
+  {
+    to: "/tools/schedule-iii-converter",
+    title: "Schedule III Converter",
+    shortLabel: "Schedule III Converter",
+    category: "Excel & Data",
+    icon: FileSpreadsheet,
+    desc: "Convert a proprietor balance sheet into Companies Act Schedule III (Division I) format with linked notes to accounts.",
+    accepts: ["excel"],
+    keywords: ["schedule iii", "schedule 3", "companies act", "company format", "pvt ltd", "balance sheet", "notes to accounts"],
+    intentPhrases: [
+      "convert balance sheet to schedule iii",
+      "proprietor balance sheet to company format",
+      "schedule 3 balance sheet format",
     ],
   },
 
