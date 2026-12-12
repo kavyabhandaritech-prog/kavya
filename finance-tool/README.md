@@ -23,6 +23,15 @@ writes a colour-coded Excel report for each workbook to `output/`.
 
 Differences up to ₹1 are treated as rounding (change `tolerance` in `config.json` or pass `--tolerance`).
 
+## Web version
+
+The same checks run in the web app as the **Finance Checker** tool
+(Excel & Data → Finance Checker, at `/tools/finance-checker`). There you upload
+a workbook in the browser and download the same colour-coded report. The web
+tool is a TypeScript port in `src/lib/calc/finance-checker.ts`, and it reads
+**this folder's `config.json`**. A label you add there applies to both the
+script and the web tool once the app is rebuilt.
+
 ## Setup
 
 You need Python 3.9 or newer.
