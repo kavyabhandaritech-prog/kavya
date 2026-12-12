@@ -46,6 +46,20 @@ import {
   splitOrExtractPdf,
 } from "@/lib/calc/pdf-tools";
 import { buildWorkbook } from "@/lib/xlsx-export";
+import {
+  buildReportSheets,
+  cellToNumber,
+  DEFAULT_CONFIG,
+  findSheet,
+  findValue,
+  normalizeLabel,
+  reportFileName,
+  runFinanceChecks,
+  summarizeChecks,
+  type Grid,
+  type WorkbookGrids,
+} from "@/lib/calc/finance-checker";
+import { buildStyledWorkbookBytes } from "@/lib/xlsx-styled";
 
 const r = (id: string) => RATIOS.find((x) => x.id === id)!;
 
@@ -931,4 +945,169 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
   });
 });
 
+// Same proprietor-style layout as finance-tool/make_sample.py (T-format BS, ledger-style capital).
+function sampleFinanceBook(broken: boolean): WorkbookGrids {
+  const bs: Grid = [
+    ["BALANCE SHEET AS AT 31-03-2026"],
+    ["Liabilities", "Amount", "Assets", "Amount"],
+    ["Capital", broken ? 580000 : 590000, "Fixed Assets (as per schedule)", broken ? 260000 : 250000],
+    ["Loan from bank", 200000, "Closing stock", broken ? 150000 : 160000],
+    ["Sundry Creditors", 60000, "Sundry Debtors", broken ? 105000 : 100000],
+    [null, null, "Cash and bank", 340000],
+    ["TOTAL", broken ? 840000 : 850000, "TOTAL", broken ? 855000 : 850000],
+  ];
+  const pl: Grid = [
+    ["PROFIT AND LOSS ACCOUNT"],
+    ["Particulars", "Amount", "Particulars", "Amount"],
+    ["To Salaries", 240000, "By Gross Profit", 600000],
+    ["To Rent", 120000, "By Interest received", 10000],
+    ["To Depreciation", 50000, null, null],
+    ["To Office expenses", 30000, null, null],
+    ["To Net Profit", 170000, null, null],
+    ["Total", 610000, "Total", 610000],
+  ];
+  const capital: Grid = [
+    ["CAPITAL ACCOUNT"],
+    ["Particulars", "Amount", "Particulars", "Amount"],
+    ["To Drawings", 80000, "By Balance b/d", 500000],
+    ["To Balance c/d", 590000, "By Net Profit", 170000],
+    ["Total", 670000, "Total", 670000],
+  ];
+  const dep: Grid = [
+    ["DEPRECIATION SCHEDULE"],
+    ["Asset", "Rate", "Opening WDV", "Additions", "Depreciation", "Closing WDV"],
+    ["Furniture", 0.1, 150000, 0, 15000, 135000],
+    ["Computers", 0.4, 50000, 0, 20000, 30000],
+    ["Vehicle", 0.15, 100000, 0, 15000, 85000],
+    ["Total", null, 300000, 0, 50000, 250000],
+  ];
+  const list: Grid = [
+    ["LIST OF SUNDRY DEBTORS"],
+    ["ABC Traders", 45000],
+    ["XYZ Stores", 30000],
+    ["PQR & Co", 25000],
+    ["Total Debtors", 100000],
+    [],
+    ["LIST OF SUNDRY CREDITORS"],
+    ["Supplier One", 40000],
+    ["Supplier Two", 20000],
+    ["Total Creditors", 60000],
+  ];
+  return [
+    { name: "BS", grid: bs },
+    { name: "PL", grid: pl },
+    { name: "CAPITAL", grid: capital },
+    { name: "DEP ACC", grid: dep },
+    { name: "LIST", grid: list },
+  ];
+}
 
+describe("Finance Checker", () => {
+  it("normalises ledger labels and parses Indian-formatted amounts", () => {
+    expect(normalizeLabel("To Balance c/d")).toBe("balance cd");
+    expect(normalizeLabel("Proprietor's Capital A/c")).toBe("proprietors capital ac");
+    expect(normalizeLabel("Add: Net Profit")).toBe("net profit");
+    expect(normalizeLabel("P & L")).toBe("p and l");
+    expect(cellToNumber("1,23,456.00")).toBe(123456);
+    expect(cellToNumber("(500)")).toBe(-500);
+    expect(cellToNumber("₹ 2,000 Dr")).toBe(2000);
+    expect(cellToNumber("Rs. 300 Cr")).toBe(300);
+    expect(cellToNumber("-45")).toBe(-45);
+    expect(cellToNumber("abc")).toBeNull();
+    expect(cellToNumber("NaN")).toBeNull();
+    expect(cellToNumber(true)).toBeNull();
+  });
+
+  it("matches sheet names loosely", () => {
+    const book: WorkbookGrids = [{ name: "Balance Sheet 2026", grid: [] }, { name: "Dep Acc", grid: [] }, { name: "P&L", grid: [] }];
+    expect(findSheet(book, ["bs", "balance sheet"])).toBe("Balance Sheet 2026");
+    expect(findSheet(book, ["dep acc"])).toBe("Dep Acc");
+    expect(findSheet(book, ["pl", "p&l"])).toBe("P&L");
+    expect(findSheet(book, ["capital"])).toBeNull();
+  });
+
+  it("reads the number beside a label without crossing into the other side of a T-format sheet", () => {
+    const grid: Grid = [
+      ["Loan", null, "Sundry Debtors", 30000],
+      ["Capital", 400000, 450000, "Fixed Assets", 300000],
+      ["Fixed assets (as per schedule)", 99],
+      ["Total", 1, "Total", 2],
+    ];
+    expect(findValue(grid, "BS", ["loan"])).toBeNull();
+    expect(findValue(grid, "BS", ["capital"])).toMatchObject({ value: 400000, cell: "B2" });
+    expect(findValue(grid, "BS", ["capital"], "last")).toMatchObject({ value: 450000, cell: "C2" });
+    expect(findValue(grid, "BS", ["fixed assets"])?.value).toBe(300000);
+    expect(findValue(grid, "BS", ["*as per schedule*"])?.value).toBe(99);
+    expect(findValue(grid, "BS", [{ label: "total", occurrence: 2 }])).toMatchObject({ value: 2, cell: "D4" });
+  });
+
+  it("passes every check on a set of accounts that ties up", () => {
+    const results = runFinanceChecks(sampleFinanceBook(false));
+    expect(results.map((r) => r.status)).toEqual(["PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
+    expect(results[0]).toMatchObject({ leftSource: "BS!B7 (TOTAL)", rightSource: "BS!D7 (TOTAL)", difference: 0 });
+    expect(results[2]?.leftSource).toBe("CAPITAL!B4 (To Balance c/d)");
+    expect(results[3]?.leftSource).toBe("DEP ACC!F6 (Total)");
+    expect(summarizeChecks(results).overall).toBe("ALL CHECKS PASSED");
+  });
+
+  it("flags each planted mismatch with the right difference", () => {
+    const results = runFinanceChecks(sampleFinanceBook(true));
+    expect(results.map((r) => [r.status, r.difference])).toEqual([
+      ["FAIL", -15000],
+      ["PASS", 0],
+      ["FAIL", 10000],
+      ["FAIL", -10000],
+      ["FAIL", -5000],
+      ["PASS", 0],
+    ]);
+    expect(results[0]?.note).toBe("Off by -15,000.00 (tolerance 1.00)");
+    expect(summarizeChecks(results)).toMatchObject({ pass: 2, fail: 4, overall: "ISSUES FOUND" });
+  });
+
+  it("treats differences within the tolerance as a pass", () => {
+    const book = sampleFinanceBook(false);
+    book[0]!.grid[6] = ["TOTAL", 850000.6, "TOTAL", 850000];
+    expect(runFinanceChecks(book)[0]?.status).toBe("PASS");
+    expect(runFinanceChecks(book, DEFAULT_CONFIG, 0.5)[0]?.status).toBe("FAIL");
+  });
+
+  it("compares a net loss by absolute value and skips or flags missing data", () => {
+    const book = sampleFinanceBook(false).filter((s) => s.name !== "LIST");
+    book[1]!.grid[6] = ["To Net Loss", -20000];
+    book[2]!.grid[3] = ["To Balance c/d", 590000, "By Net Loss", 20000];
+    book[3]!.grid = [["Nothing useful here"]];
+    const results = runFinanceChecks(book);
+    expect(results[1]?.status).toBe("PASS");
+    expect(results[3]?.status).toBe("NOT FOUND");
+    expect(results[3]?.rightSource).toBe("BS!D3 (Fixed Assets (as per schedule))");
+    expect(results[4]).toMatchObject({ status: "SKIPPED", note: "Sheet not in workbook: list" });
+    expect(summarizeChecks(results).overall).toBe("ISSUES FOUND");
+  });
+
+  it("builds a colour-coded report workbook with one row per check", async () => {
+    const results = runFinanceChecks(sampleFinanceBook(true));
+    const sheets = buildReportSheets(results, { sourceName: "accounts.xlsx", runAt: new Date(2026, 2, 31, 10, 0), tolerance: 1 });
+    expect(sheets.map((s) => s.name)).toEqual(["Report", "Legend"]);
+    const report = sheets[0]!;
+    expect(report.rows[6]?.map((c) => c.v)).toEqual([
+      "#", "Category", "Check", "Left source", "Left value", "Right source", "Right value", "Difference", "Status", "Note",
+    ]);
+    expect(report.rows[7]?.[8]).toMatchObject({ v: "FAIL", s: { fill: "FFC7CE", color: "9C0006" } });
+    expect(report.rows[8]?.[8]).toMatchObject({ v: "PASS", s: { fill: "C6EFCE" } });
+    expect(report.rows[4]?.[0]?.v).toBe("ISSUES FOUND");
+    expect(reportFileName("FY26 Accounts.xlsx")).toBe("FY26 Accounts_check_report.xlsx");
+
+    const bytes = await buildStyledWorkbookBytes(sheets);
+    const XLSX = await import("xlsx");
+    const wb = XLSX.read(bytes, { type: "array" });
+    expect(wb.SheetNames).toEqual(["Report", "Legend"]);
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets["Report"]!, { header: 1, defval: null });
+    expect(rows[7]?.slice(0, 9)).toEqual([1, "Balance Sheet", "Liabilities total = Assets total", "BS!B7 (TOTAL)", 840000, "BS!D7 (TOTAL)", 855000, -15000, "FAIL"]);
+
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(bytes);
+    const styles = await zip.file("xl/styles.xml")!.async("string");
+    expect(styles).toContain('rgb="FFFFC7CE"');
+    expect(styles).toContain('rgb="FFC6EFCE"');
+  });
+});

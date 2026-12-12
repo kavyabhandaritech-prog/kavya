@@ -34,6 +34,7 @@ import {
   Landmark,
   LayoutGrid,
   Link2,
+  ListChecks,
   ListX,
   Mail,
   MessageSquare,
@@ -187,6 +188,7 @@ export type ToolRoutePath =
   | "/tools/barcode-generator"
   | "/tools/random-password-generator"
   | "/tools/excel-data-cleaner"
+  | "/tools/finance-checker"
   | "/tools/bank-statement-pdf-to-excel"
   | "/tools/gstr2b-reconciliation"
   | "/tools/gst-invoice-validator"
@@ -814,6 +816,34 @@ export const TOOLS: ToolCatalogItem[] = [
       "clean spreadsheet",
       "delete blank rows in excel",
       "fix numbers stored as text",
+    ],
+  },
+  {
+    to: "/tools/finance-checker",
+    title: "Finance Checker",
+    shortLabel: "Finance Checker",
+    category: "Excel & Data",
+    icon: ListChecks,
+    desc: "Check that the balance sheet tallies, P&L ties to capital and schedules tie to the BS, with a green/red Excel report.",
+    accepts: ["excel"],
+    keywords: [
+      "finance checker",
+      "balance sheet",
+      "tally",
+      "final accounts",
+      "profit and loss",
+      "capital account",
+      "schedule",
+      "depreciation",
+      "debtors",
+      "creditors",
+    ],
+    intentPhrases: [
+      "check balance sheet tallies",
+      "check if balance sheet matches",
+      "verify final accounts",
+      "match profit with capital account",
+      "check schedules match balance sheet",
     ],
   },
 

@@ -75,6 +75,7 @@ describe("App routing", () => {
       "/tools/financial-ratio-calculator",
       "/tools/gst-interest-calculator",
       "/tools/excel-data-cleaner",
+      "/tools/finance-checker",
       "/tools/income-tax-calculator",
       "/tools/tds-interest-late-fee",
       "/tools/gst-invoice-validator",
@@ -101,7 +102,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
       "QR & Generators",
       "Professional & Accounting Tools",
     ]);
-    expect(TOOLS.length).toBe(63);
+    expect(TOOLS.length).toBe(64);
     expect(TOOLS.filter((t) => t.category === "Calculators").length).toBe(15);
     expect(TOOLS.filter((t) => t.category === "Text & Writing").length).toBe(12);
     expect(TOOLS.filter((t) => t.category === "QR & Generators").length).toBe(8);
@@ -127,6 +128,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(searchTools("remove repeated Excel entries")[0]?.to).toBe("/tools/excel-data-cleaner");
     expect(searchTools("compare two spreadsheets")[0]?.to).toBe("/tools/gstr2b-reconciliation");
     expect(searchTools("check gstin number")[0]?.to).toBe("/tools/gst-invoice-validator");
+    expect(searchTools("check balance sheet tallies")[0]?.to).toBe("/tools/finance-checker");
   });
 
   it("suggests only matching live tools for PDF, DOCX, Image, Excel, CSV, and none for unsupported files", () => {
@@ -149,6 +151,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(excel.fileKind).toBe("Excel");
     expect(excel.tools.map((t) => t.to)).toContain("/tools/gstr2b-reconciliation");
     expect(excel.tools.map((t) => t.to)).toContain("/tools/excel-data-cleaner");
+    expect(excel.tools.map((t) => t.to)).toContain("/tools/finance-checker");
 
     const csv = suggestToolsForFileName("ledger-export.csv");
     expect(csv.fileKind).toBe("CSV");
