@@ -60,7 +60,7 @@ import {
   type WorkbookGrids,
 } from "@/lib/calc/finance-checker";
 import { buildStyledWorkbookBytes } from "@/lib/xlsx-styled";
-import { buildSchedule3Sheets, classifyAsset, classifyLiability, convertToSchedule3, headTotal, sectionTotal } from "@/lib/calc/schedule3";
+import { buildSchedule3Sheets, reportingDates, classifyAsset, classifyLiability, convertToSchedule3, headTotal, sectionTotal } from "@/lib/calc/schedule3";
 
 const r = (id: string) => RATIOS.find((x) => x.id === id)!;
 
@@ -1160,5 +1160,12 @@ describe("Schedule III Converter", () => {
     const XLSX = await import("xlsx");
     const wb = XLSX.read(await buildStyledWorkbookBytes(sheets), { type: "array", cellFormula: true });
     expect(wb.SheetNames).toEqual(["Balance Sheet", "Notes"]);
+    expect(bs[3]?.[0]?.v).toBe("BALANCE SHEET AS AT 31 MARCH 2026");
+    expect(bs[5]?.map((c) => c.v)).toEqual(["Particulars", "Note No.", "31 March 2026 (₹)", "31 March 2025 (₹)"]);
+    const check = bs.find((row) => String(row[0]?.v).startsWith("BALANCE CHECK"))!;
+    expect(check[2]?.v).toBe(0);
+    expect(bs.some((row) => String(row[0]?.v).includes("Deferred tax liabilities (net)"))).toBe(true);
+    expect(reportingDates("31/3/26")).toEqual({ current: "31 March 2026", previous: "31 March 2025" });
+    expect(reportingDates("")).toBeNull();
   });
 });

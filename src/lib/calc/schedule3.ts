@@ -297,90 +297,234 @@ export const sectionTotal = (r: Schedule3Result, i: 0 | 1) => sumHeads(r.heads, 
 // ---------------------------------------------------------------------------
 // Excel layout: "Balance Sheet" with note numbers and amounts linked to "Notes".
 // ---------------------------------------------------------------------------
-const RS = "#,##0.00;(#,##0.00);-";
+const RS = "#,##0.00;[Red](#,##0.00);-";
+const NAVY = "1F4E78";
 const bold: CellStyle = { bold: true };
-const amt: CellStyle = { numFmt: RS };
-const amtBold: CellStyle = { numFmt: RS, bold: true, border: true };
+const amt: CellStyle = { numFmt: RS, size: 10, align: "right" };
+const amtBold: CellStyle = { numFmt: RS, bold: true, align: "right" };
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** "31-03-2026" → { current: "31 March 2026", previous: "31 March 2025" }. */
+export function reportingDates(asAt: string): { current: string; previous: string } | null {
+  const m = asAt.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  if (!m || !month) return null;
+  const year = Number(m[3]!.length === 2 ? `20${m[3]}` : m[3]);
+  return {
+    current: `${Number(m[1])} ${month} ${year}`,
+    previous: `${Number(m[1])} ${month} ${year - 1}`,
+  };
+}
+
+type BsLine =
+  | { kind: "section" | "group" | "total" | "check"; label: string }
+  | { kind: "line"; label: string; head?: HeadId; indent: 1 | 2 };
+
+/** Full Schedule III Division I balance sheet, nil lines included. */
+const BS_LINES: BsLine[] = [
+  { kind: "section", label: "EQUITY AND LIABILITIES" },
+  { kind: "group", label: "Shareholders' Funds" },
+  { kind: "line", label: "Share capital", head: "shareCapital", indent: 1 },
+  { kind: "line", label: "Reserves and surplus", head: "reserves", indent: 1 },
+  { kind: "line", label: "Money received against share warrants", indent: 1 },
+  { kind: "line", label: "Share application money pending allotment", indent: 1 },
+  { kind: "group", label: "Non-current liabilities" },
+  { kind: "line", label: "Long-term borrowings", head: "ltBorrowings", indent: 1 },
+  { kind: "line", label: "Deferred tax liabilities (net)", indent: 1 },
+  { kind: "line", label: "Other long-term liabilities", indent: 1 },
+  { kind: "line", label: "Long-term provisions", indent: 1 },
+  { kind: "group", label: "Current liabilities" },
+  { kind: "line", label: "Short-term borrowings", head: "stBorrowings", indent: 1 },
+  { kind: "line", label: "Trade payables", head: "tradePayables", indent: 1 },
+  { kind: "line", label: "Other current liabilities", head: "otherCL", indent: 1 },
+  { kind: "line", label: "Short-term provisions", head: "stProvisions", indent: 1 },
+  { kind: "total", label: "TOTAL EQUITY AND LIABILITIES" },
+  { kind: "section", label: "ASSETS" },
+  { kind: "group", label: "Non-current assets" },
+  { kind: "line", label: "Property, Plant and Equipment", indent: 1 },
+  { kind: "line", label: "Tangible assets", head: "ppe", indent: 2 },
+  { kind: "line", label: "Intangible assets", indent: 2 },
+  { kind: "line", label: "Capital work-in-progress", indent: 2 },
+  { kind: "line", label: "Intangible assets under development", indent: 2 },
+  { kind: "line", label: "Non-current investments", head: "ncInvestments", indent: 1 },
+  { kind: "line", label: "Deferred tax assets (net)", indent: 1 },
+  { kind: "line", label: "Long-term loans and advances", head: "ltLoans", indent: 1 },
+  { kind: "line", label: "Other non-current assets", indent: 1 },
+  { kind: "group", label: "Current assets" },
+  { kind: "line", label: "Current investments", indent: 1 },
+  { kind: "line", label: "Inventories", head: "inventories", indent: 1 },
+  { kind: "line", label: "Trade receivables", head: "receivables", indent: 1 },
+  { kind: "line", label: "Cash and cash equivalents", head: "cash", indent: 1 },
+  { kind: "line", label: "Short-term loans and advances", head: "stLoans", indent: 1 },
+  { kind: "line", label: "Other current assets", head: "otherCA", indent: 1 },
+  { kind: "total", label: "TOTAL ASSETS" },
+  { kind: "check", label: "BALANCE CHECK (Assets - Equity & Liabilities)" },
+];
 
 export function buildSchedule3Sheets(r: Schedule3Result, entity: string): StyledSheet[] {
+  const dates = reportingDates(r.asAt);
+  const curHead = dates ? `${dates.current} (₹)` : "Current year (₹)";
+  const prevHead = dates ? `${dates.previous} (₹)` : "Previous year (₹)";
+  const headCell = (v: string): StyledCell => ({
+    v,
+    s: { bold: true, color: "FFFFFF", fill: NAVY, align: "center", border: true, wrap: true },
+  });
+
   // Notes first, so the balance sheet can point at each note's total cell.
   const notes: StyledCell[][] = [
-    [{ v: `${entity}: Notes to Accounts`, s: { bold: true, size: 14 } }],
-    [{ v: "(All amounts in Rs)" }],
+    [
+      {
+        v: entity.toUpperCase(),
+        s: { bold: true, size: 14, color: "FFFFFF", fill: NAVY, align: "center" },
+      },
+    ],
+    [{ v: "NOTES TO ACCOUNTS", s: { bold: true, align: "center" } }],
+    [],
+    [headCell("Note"), headCell("Particulars"), headCell(curHead), headCell(prevHead)],
   ];
-  const noteRef = new Map<HeadId, { no: number; cell: string; total: number }>();
+  const noteRef = new Map<HeadId, { no: number; row: number; total: number }>();
   let no = 0;
-  for (const section of LAYOUT)
-    for (const g of section.groups)
-      for (const h of g.heads) {
-        const items = r.heads[h];
-        if (!items.length) continue;
-        no++;
-        notes.push([]);
-        notes.push([
-          { v: `Note ${no}`, s: bold },
-          { v: HEAD_LABELS[h], s: bold },
-          { v: "Amount (Rs)", s: { bold: true, align: "right" } },
-        ]);
-        const first = notes.length + 1;
-        for (const i of items) notes.push([{ v: null }, { v: i.label }, { v: i.amount, s: amt }]);
-        const last = notes.length;
-        const total = sumItems(items);
-        notes.push([
-          { v: null },
-          { v: "Total", s: bold },
-          { v: total, f: `SUM(C${first}:C${last})`, s: amtBold },
-        ]);
-        noteRef.set(h, { no, cell: `C${notes.length}`, total });
-      }
+  for (const line of BS_LINES) {
+    if (line.kind !== "line" || !line.head) continue;
+    const items = r.heads[line.head];
+    if (!items.length) continue;
+    no++;
+    notes.push([]);
+    notes.push([
+      { v: `Note ${no}`, s: bold },
+      { v: HEAD_LABELS[line.head], s: { bold: true, fill: "E7E6E6" } },
+    ]);
+    const first = notes.length + 1;
+    for (const i of items)
+      notes.push([
+        { v: null },
+        { v: `  ${i.label}`, s: { size: 10 } },
+        { v: i.amount, s: amt },
+        { v: null, s: amt },
+      ]);
+    const last = notes.length;
+    const total = sumItems(items);
+    notes.push([
+      { v: null },
+      { v: "Total", s: { bold: true, border: "total" } },
+      { v: total, f: `SUM(C${first}:C${last})`, s: { ...amtBold, border: "total" } },
+      { v: 0, f: `SUM(D${first}:D${last})`, s: { ...amtBold, border: "total" } },
+    ]);
+    noteRef.set(line.head, { no, row: notes.length, total });
+  }
 
   const bs: StyledCell[][] = [
-    [{ v: entity, s: { bold: true, size: 14 } }],
-    [{ v: `Balance Sheet${r.asAt ? ` as at ${r.asAt}` : ""}`, s: bold }],
-    [{ v: "(Schedule III, Division I, Companies Act 2013) — All amounts in Rs" }],
+    [
+      {
+        v: entity.toUpperCase(),
+        s: { bold: true, size: 14, color: "FFFFFF", fill: NAVY, align: "center" },
+      },
+    ],
+    [{ v: "CIN: ", s: { bold: true, align: "center" } }],
     [],
     [
-      { v: "Particulars", s: { bold: true, fill: "305496", color: "FFFFFF" } },
-      { v: "Note No.", s: { bold: true, fill: "305496", color: "FFFFFF", align: "center" } },
-      { v: "Amount (Rs)", s: { bold: true, fill: "305496", color: "FFFFFF", align: "right" } },
+      {
+        v: `BALANCE SHEET AS AT ${(dates?.current ?? r.asAt).toUpperCase()}`.trim(),
+        s: { bold: true, align: "center" },
+      },
     ],
+    [],
+    [headCell("Particulars"), headCell("Note No."), headCell(curHead), headCell(prevHead)],
   ];
-  const totalRows: number[] = [];
-  LAYOUT.forEach((section, si) => {
-    bs.push([{ v: section.section, s: bold }]);
-    const first = bs.length + 1;
-    for (const g of section.groups) {
-      bs.push([{ v: g.title, s: bold }]);
-      g.heads.forEach((h, hi) => {
-        const ref = noteRef.get(h);
-        const label = `    (${String.fromCharCode(97 + hi)}) ${HEAD_LABELS[h]}`;
-        bs.push([
-          { v: label },
-          { v: ref ? ref.no : null, s: { align: "center" } },
-          ref ? { v: ref.total, f: `Notes!${ref.cell}`, s: amt } : { v: 0, s: amt },
-        ]);
-      });
+  const totals: number[] = [];
+  let sectionStart = 0;
+  for (const line of BS_LINES) {
+    const row = bs.length + 1;
+    if (line.kind === "section") {
+      bs.push([
+        { v: line.label, s: { bold: true, fill: "E7E6E6" } },
+        { v: null, s: { fill: "E7E6E6" } },
+        { v: null, s: { fill: "E7E6E6" } },
+        { v: null, s: { fill: "E7E6E6" } },
+      ]);
+      sectionStart = row + 1;
+    } else if (line.kind === "group") {
+      bs.push([{ v: line.label, s: bold }]);
+    } else if (line.kind === "line") {
+      const ref = line.head ? noteRef.get(line.head) : undefined;
+      const isPpeHeader = line.label === "Property, Plant and Equipment";
+      const ppeNote = noteRef.get("ppe");
+      bs.push([
+        { v: `${"  ".repeat(line.indent)}${line.label}`, s: { size: 10 } },
+        {
+          v: ref && line.head !== "ppe" ? ref.no : isPpeHeader && ppeNote ? ppeNote.no : null,
+          s: { size: 10, align: "center" },
+        },
+        isPpeHeader
+          ? { v: null }
+          : ref
+            ? { v: ref.total, f: `Notes!C${ref.row}`, s: amt }
+            : { v: 0, s: amt },
+        isPpeHeader
+          ? { v: null }
+          : ref
+            ? { v: 0, f: `Notes!D${ref.row}`, s: amt }
+            : { v: null, s: amt },
+      ]);
+    } else if (line.kind === "total") {
+      const si = totals.length as 0 | 1;
+      const style: CellStyle = { ...amtBold, border: "total" };
+      bs.push([
+        { v: line.label, s: { bold: true, border: "total" } },
+        { v: null, s: { border: "total" } },
+        { v: sectionTotal(r, si), f: `SUM(C${sectionStart}:C${row - 1})`, s: style },
+        { v: 0, f: `SUM(D${sectionStart}:D${row - 1})`, s: style },
+      ]);
+      totals.push(row);
+    } else {
+      const s: CellStyle = { ...amtBold, fill: "FFF2CC" };
+      bs.push([
+        { v: line.label, s: { bold: true, fill: "FFF2CC" } },
+        { v: null, s: { fill: "FFF2CC" } },
+        { v: sectionTotal(r, 1) - sectionTotal(r, 0), f: `C${totals[1]}-C${totals[0]}`, s },
+        { v: 0, f: `D${totals[1]}-D${totals[0]}`, s },
+      ]);
     }
-    const last = bs.length;
-    bs.push([
-      { v: "TOTAL", s: bold },
-      { v: null },
-      { v: sectionTotal(r, si as 0 | 1), f: `SUM(C${first}:C${last})`, s: amtBold },
-    ]);
-    totalRows.push(bs.length);
-    bs.push([]);
-  });
-  bs.push([
-    { v: "Difference (should be nil)", s: { color: "595959" } },
-    { v: null },
-    { v: sectionTotal(r, 0) - sectionTotal(r, 1), f: `C${totalRows[0]}-C${totalRows[1]}`, s: amt },
-  ]);
+  }
   bs.push([]);
-  bs.push([{ v: "See accompanying notes forming part of the financial statements." }]);
+  const noteRow = bs.length + 1;
+  bs.push([
+    {
+      v: "Prepared in Schedule III (Division I) format from proprietor books. Trade payable MSME/non-MSME split and trade receivable ageing require confirmation from underlying ledgers. Enter previous-year figures in column D.",
+      s: { size: 9, color: "666666", wrap: true },
+    },
+  ]);
 
   return [
-    { name: "Balance Sheet", rows: bs, widths: [52, 10, 18], freezeRows: 5 },
-    { name: "Notes", rows: notes, widths: [10, 50, 18] },
+    {
+      name: "Balance Sheet",
+      rows: bs,
+      widths: [55, 12, 22, 22],
+      freezeRows: 6,
+      fitToWidth: true,
+      merges: ["A1:D1", "A2:D2", "A4:D4", `A${noteRow}:D${noteRow}`],
+    },
+    {
+      name: "Notes",
+      rows: notes,
+      widths: [10, 50, 22, 22],
+      freezeRows: 4,
+      fitToWidth: true,
+      merges: ["A1:D1", "A2:D2"],
+    },
   ];
 }
 
