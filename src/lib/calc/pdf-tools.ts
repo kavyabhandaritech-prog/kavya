@@ -504,6 +504,57 @@ export interface PdfWatermarkOptions {
   opacity: number; // 0.05 .. 1.0
   position: WatermarkPosition;
   color: "slate" | "blue" | "red";
+  /** Image watermark (PNG/JPG). When set, it is used instead of the text. */
+  image?: { bytes: Uint8Array; mime: "image/png" | "image/jpeg" } | undefined;
+  /** Image width as a fraction of the page width (0.05–1). */
+  imageScale?: number;
+  /** Rotation in degrees, counter-clockwise. Defaults: 45 for diagonal, 35 tiled, 0 corners. */
+  rotation?: number;
+}
+
+/** Bottom-left origin that makes a w×h box rotated by deg (around its centre) sit centred on (cx, cy). */
+export function rotatedOrigin(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  deg: number,
+): { x: number; y: number } {
+  const r = (deg * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  return { x: cx - (w / 2) * cos + (h / 2) * sin, y: cy - (w / 2) * sin - (h / 2) * cos };
+}
+
+/** Centre point for a watermark of size w×h at a position (corners keep a 28 pt pad). */
+export function watermarkCentres(
+  pageW: number,
+  pageH: number,
+  w: number,
+  h: number,
+  position: WatermarkPosition,
+): { x: number; y: number }[] {
+  const pad = 28;
+  switch (position) {
+    case "top_left":
+      return [{ x: pad + w / 2, y: pageH - pad - h / 2 }];
+    case "top_right":
+      return [{ x: pageW - pad - w / 2, y: pageH - pad - h / 2 }];
+    case "bottom_left":
+      return [{ x: pad + w / 2, y: pad + h / 2 }];
+    case "bottom_right":
+      return [{ x: pageW - pad - w / 2, y: pad + h / 2 }];
+    case "tiled": {
+      const out: { x: number; y: number }[] = [];
+      const stepX = Math.max(150, w + 70);
+      const stepY = Math.max(140, h + 70);
+      for (let x = stepX / 2; x < pageW + stepX / 2; x += stepX)
+        for (let y = stepY / 2; y < pageH + stepY / 2; y += stepY) out.push({ x, y });
+      return out;
+    }
+    default:
+      return [{ x: pageW / 2, y: pageH / 2 }];
+  }
 }
 
 export async function watermarkPdf(
@@ -512,14 +563,31 @@ export async function watermarkPdf(
   fileLabel = "PDF",
 ): Promise<{ ok: true; bytes: Uint8Array; pageCount: number } | { ok: false; error: string }> {
   const text = options.text.trim();
-  if (!text) return { ok: false, error: "Enter watermark text." };
+  if (!options.image && !text)
+    return { ok: false, error: "Enter watermark text or choose an image." };
   const loaded = await loadPdfSafely(pdfBytes, fileLabel);
   if (!loaded.ok) return { ok: false, error: loaded.message };
+
+  const opacity = Math.max(0.05, Math.min(1, options.opacity));
+  const rotation =
+    options.rotation ??
+    (options.position === "center_diagonal" ? 45 : options.position === "tiled" ? 35 : 0);
+
+  let image: Awaited<ReturnType<PDFDocument["embedPng"]>> | null = null;
+  if (options.image) {
+    try {
+      image =
+        options.image.mime === "image/png"
+          ? await loaded.doc.embedPng(options.image.bytes)
+          : await loaded.doc.embedJpg(options.image.bytes);
+    } catch {
+      return { ok: false, error: "Could not read the watermark image. Use a PNG or JPG file." };
+    }
+  }
 
   const font = await loaded.doc.embedFont(StandardFonts.HelveticaBold);
   const safeText = text.replace(/[^\x20-\x7E\xA0-\xFF]/g, " ");
   const size = Math.max(8, Math.min(120, options.fontSize));
-  const opacity = Math.max(0.05, Math.min(1, options.opacity));
   const colorMap = {
     slate: rgb(0.28, 0.33, 0.41),
     blue: rgb(0.15, 0.39, 0.92),
@@ -529,46 +597,37 @@ export async function watermarkPdf(
 
   for (const page of loaded.doc.getPages()) {
     const { width, height } = page.getSize();
-    const textW = font.widthOfTextAtSize(safeText, size);
-    const pad = 28;
-
-    if (options.position === "center_diagonal") {
-      const angleRad = Math.PI / 4;
-      const cos = Math.cos(angleRad);
-      const sin = Math.sin(angleRad);
-      const x = width / 2 - (textW / 2) * cos + (size / 3) * sin;
-      const y = height / 2 - (textW / 2) * sin - (size / 3) * cos;
-      page.drawText(safeText, { x, y, size, font, color, opacity, rotate: degrees(45) });
-    } else if (options.position === "tiled") {
-      const stepX = Math.max(150, textW + 70);
-      const stepY = 140;
-      for (let gx = 40; gx < width; gx += stepX) {
-        for (let gy = 50; gy < height; gy += stepY) {
-          page.drawText(safeText, {
-            x: gx,
-            y: gy,
-            size,
-            font,
-            color,
-            opacity,
-            rotate: degrees(35),
-          });
-        }
-      }
+    let w: number;
+    let h: number;
+    if (image) {
+      w = width * Math.max(0.05, Math.min(1, options.imageScale ?? 0.4));
+      h = (w * image.height) / image.width;
     } else {
-      let x = pad;
-      let y = pad;
-      if (options.position === "top_left") {
-        x = pad;
-        y = height - pad - size;
-      } else if (options.position === "top_right") {
-        x = Math.max(pad, width - pad - textW);
-        y = height - pad - size;
-      } else if (options.position === "bottom_right") {
-        x = Math.max(pad, width - pad - textW);
-        y = pad;
+      w = font.widthOfTextAtSize(safeText, size);
+      h = size * 0.72; // cap height
+    }
+    for (const c of watermarkCentres(width, height, w, h, options.position)) {
+      const o = rotatedOrigin(c.x, c.y, w, h, rotation);
+      if (image) {
+        page.drawImage(image, {
+          x: o.x,
+          y: o.y,
+          width: w,
+          height: h,
+          opacity,
+          rotate: degrees(rotation),
+        });
+      } else {
+        page.drawText(safeText, {
+          x: o.x,
+          y: o.y,
+          size,
+          font,
+          color,
+          opacity,
+          rotate: degrees(rotation),
+        });
       }
-      page.drawText(safeText, { x, y, size, font, color, opacity });
     }
   }
 
@@ -685,16 +744,27 @@ export function computeImagePlacement(
   };
 }
 
-/** Safe download name: strips path/illegal characters and ensures a single .pdf extension. */
-export function sanitizePdfFileName(input: string, fallback = "images-combined"): string {
+/** Safe download name: strips path/illegal characters and ensures a single extension. */
+export function sanitizeDownloadName(input: string, ext: string, fallback: string): string {
+  const extRe = new RegExp(`\\.${ext}$`, "i");
   const base = input
-    .replace(/\.pdf$/i, "")
+    .trim()
+    .replace(extRe, "")
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
     .replace(/\s+/g, " ")
     .replace(/^[\s.-]+|[\s.-]+$/g, "")
     .slice(0, 120);
-  return `${base || fallback}.pdf`;
+  return `${base || fallback}.${ext}`;
+}
+
+export function sanitizePdfFileName(input: string, fallback = "images-combined"): string {
+  return sanitizeDownloadName(input, "pdf", fallback);
+}
+
+/** "report.pdf" → "report-merged" style default names for downloads. */
+export function suggestedName(sourceName: string, suffix: string): string {
+  return `${sourceName.replace(/\.[a-z0-9]+$/i, "")}${suffix ? `-${suffix}` : ""}`;
 }
 
 export async function imagesToPdf(
@@ -813,4 +883,92 @@ export async function passportSheetToPdf(
   }
 
   return await doc.save({ useObjectStreams: true });
+}
+
+type PdfOpResult =
+  { ok: true; bytes: Uint8Array; pageCount: number } | { ok: false; error: string };
+
+/** Deletes the given 1-based page numbers. At least one page must remain. */
+export async function removePdfPages(
+  pdfBytes: Uint8Array,
+  pagesToRemove: number[],
+  fileLabel = "PDF",
+): Promise<PdfOpResult> {
+  const loaded = await loadPdfSafely(pdfBytes, fileLabel);
+  if (!loaded.ok) return { ok: false, error: loaded.message };
+  const unique = [...new Set(pagesToRemove)].filter((p) => p >= 1 && p <= loaded.pageCount);
+  if (unique.length === 0) return { ok: false, error: "Select at least one page to remove." };
+  if (unique.length >= loaded.pageCount)
+    return { ok: false, error: "You can't remove every page. Keep at least one." };
+  for (const p of unique.sort((a, b) => b - a)) loaded.doc.removePage(p - 1);
+  const bytes = await loaded.doc.save({ useObjectStreams: true });
+  return { ok: true, bytes, pageCount: loaded.doc.getPageCount() };
+}
+
+/** Adds a clockwise rotation (90/180/270) to each listed page, keyed by 1-based page number. */
+export async function rotatePdfPages(
+  pdfBytes: Uint8Array,
+  rotations: Record<number, number>,
+  fileLabel = "PDF",
+): Promise<PdfOpResult> {
+  const loaded = await loadPdfSafely(pdfBytes, fileLabel);
+  if (!loaded.ok) return { ok: false, error: loaded.message };
+  const pages = loaded.doc.getPages();
+  let changed = 0;
+  for (const [key, delta] of Object.entries(rotations)) {
+    const page = pages[Number(key) - 1];
+    const d = ((delta % 360) + 360) % 360;
+    if (!page || d === 0) continue;
+    page.setRotation(degrees((page.getRotation().angle + d) % 360));
+    changed++;
+  }
+  if (changed === 0) return { ok: false, error: "Choose a rotation for at least one page." };
+  const bytes = await loaded.doc.save({ useObjectStreams: true });
+  return { ok: true, bytes, pageCount: loaded.pageCount };
+}
+
+export interface CropMarginsMm {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const MM_TO_PT = 72 / 25.4;
+
+/** Crops pages by trimming margins (mm) off each side; sets the crop box so nothing is destroyed. */
+export async function cropPdf(
+  pdfBytes: Uint8Array,
+  margins: CropMarginsMm,
+  pageNumbers: number[] | "all",
+  fileLabel = "PDF",
+): Promise<PdfOpResult> {
+  const loaded = await loadPdfSafely(pdfBytes, fileLabel);
+  if (!loaded.ok) return { ok: false, error: loaded.message };
+  const m = {
+    top: Math.max(0, margins.top) * MM_TO_PT,
+    right: Math.max(0, margins.right) * MM_TO_PT,
+    bottom: Math.max(0, margins.bottom) * MM_TO_PT,
+    left: Math.max(0, margins.left) * MM_TO_PT,
+  };
+  if (m.top + m.right + m.bottom + m.left === 0)
+    return { ok: false, error: "Enter at least one margin to crop." };
+  const pages = loaded.doc.getPages();
+  const targets = pageNumbers === "all" ? pages.map((_, i) => i + 1) : pageNumbers;
+  for (const n of targets) {
+    const page = pages[n - 1];
+    if (!page) continue;
+    const box = page.getCropBox();
+    const w = box.width - m.left - m.right;
+    const h = box.height - m.top - m.bottom;
+    if (w < 36 || h < 36)
+      return {
+        ok: false,
+        error: `Margins are too large for page ${n}; less than 12 mm would remain.`,
+      };
+    page.setCropBox(box.x + m.left, box.y + m.bottom, w, h);
+    page.setTrimBox(box.x + m.left, box.y + m.bottom, w, h);
+  }
+  const bytes = await loaded.doc.save({ useObjectStreams: true });
+  return { ok: true, bytes, pageCount: loaded.pageCount };
 }

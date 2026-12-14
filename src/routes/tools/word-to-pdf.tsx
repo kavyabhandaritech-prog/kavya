@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ResultMetricStrip,
@@ -13,7 +14,6 @@ import {
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
 import type { ParsedDocxResult } from "@/lib/calc/docx-tools";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/word-to-pdf")({
   head: () => ({
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/tools/word-to-pdf")({
       { title: "Word to PDF (.docx) — NEXORA" },
       {
         name: "description",
-        content: "Convert Microsoft Word (.docx) files into formatted PDFs locally in your browser with headings, lists, tables, and images.",
+        content:
+          "Convert Microsoft Word (.docx) files into formatted PDFs locally in your browser with headings, lists, tables, and images.",
       },
       { property: "og:title", content: "Word to PDF — NEXORA" },
       { property: "og:type", content: "website" },
@@ -52,7 +53,9 @@ function WordToPdfPage() {
     setError(null);
     setResult(null);
     if (/\.doc$/i.test(f.name) && !/\.docx$/i.test(f.name)) {
-      setError("Legacy binary .doc files are not supported. Save the document as .docx first and re-upload.");
+      setError(
+        "Legacy binary .doc files are not supported. Save the document as .docx first and re-upload.",
+      );
       return;
     }
     if (!/\.docx$/i.test(f.name)) {
@@ -184,7 +187,11 @@ function WordToPdfPage() {
                   label: "Converted Elements",
                   value: `${result.parsed.paragraphCount} paras · ${result.parsed.tableCount} tables · ${result.parsed.imageCount} imgs`,
                 },
-                { label: "Output Size", value: formatFileBytes(result.bytes.byteLength), accent: "success" },
+                {
+                  label: "Output Size",
+                  value: formatFileBytes(result.bytes.byteLength),
+                  accent: "success",
+                },
               ]}
             />
 
@@ -207,17 +214,11 @@ function WordToPdfPage() {
                   className="aspect-[3/4] w-40 rounded-lg border border-border bg-white object-contain"
                 />
               )}
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                    result.fileName,
-                  )
-                }
-              >
-                <Download /> Download PDF
-              </Button>
+              <DownloadBar
+                data={result.bytes}
+                defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                ext="pdf"
+              />
             </div>
           </Panel>
         )}

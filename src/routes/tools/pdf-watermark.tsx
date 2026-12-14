@@ -7,13 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
 import type { WatermarkPosition } from "@/lib/calc/pdf-tools";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-watermark")({
   head: () => ({
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/tools/pdf-watermark")({
       { title: "PDF Watermark — NEXORA" },
       {
         name: "description",
-        content: "Add custom text watermarks across PDF pages with font size, opacity, position, and live preview.",
+        content:
+          "Add text or image watermarks to PDF pages with opacity, position, rotation, and live preview.",
       },
       { property: "og:title", content: "PDF Watermark — NEXORA" },
       { property: "og:type", content: "website" },
@@ -44,6 +45,15 @@ function PdfWatermarkPage() {
   const [opacityPct, setOpacityPct] = useState(30);
   const [position, setPosition] = useState<WatermarkPosition>("center_diagonal");
   const [color, setColor] = useState<"slate" | "blue" | "red">("slate");
+  const [kind, setKind] = useState<"text" | "image">("text");
+  const [wmImage, setWmImage] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    mime: "image/png" | "image/jpeg";
+    url: string;
+  } | null>(null);
+  const [imageScalePct, setImageScalePct] = useState(40);
+  const [rotation, setRotation] = useState(45);
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +118,17 @@ function PdfWatermarkPage() {
       ]);
       const res = await watermarkPdf(
         pdfFile.bytes,
-        { text, fontSize, opacity: opacityPct / 100, position, color },
+        {
+          text: kind === "text" ? text : "",
+          fontSize,
+          opacity: opacityPct / 100,
+          position,
+          color,
+          image:
+            kind === "image" && wmImage ? { bytes: wmImage.bytes, mime: wmImage.mime } : undefined,
+          imageScale: imageScalePct / 100,
+          rotation,
+        },
         pdfFile.name,
       );
       if (!res.ok) {
@@ -147,7 +167,7 @@ function PdfWatermarkPage() {
     <ToolShell
       category="PDF & Documents"
       title="PDF Watermark"
-      intro="Stamp customizable text watermarks onto every page of a PDF with live preview before exporting."
+      intro="Stamp a text or image watermark onto every page of a PDF. Set opacity, position and rotation, with a live preview. Files stay in your browser."
       onReset={resetAll}
       instructions={[
         "Upload a PDF file (up to 50 MB).",
@@ -182,16 +202,83 @@ function PdfWatermarkPage() {
           >
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="space-y-4">
-                <div>
-                  <Label htmlFor="wm-text">Watermark Text</Label>
-                  <Input
-                    id="wm-text"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="CONFIDENTIAL"
-                    className="mt-1"
-                  />
+                <div className="flex gap-2" role="radiogroup" aria-label="Watermark type">
+                  {(["text", "image"] as const).map((k) => (
+                    <Button
+                      key={k}
+                      type="button"
+                      size="sm"
+                      variant={kind === k ? "default" : "outline"}
+                      onClick={() => {
+                        setKind(k);
+                        setResult(null);
+                      }}
+                    >
+                      {k === "text" ? "Text watermark" : "Image watermark"}
+                    </Button>
+                  ))}
                 </div>
+                {kind === "text" ? (
+                  <div>
+                    <Label htmlFor="wm-text">Watermark Text</Label>
+                    <Input
+                      id="wm-text"
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      placeholder="CONFIDENTIAL"
+                      className="mt-1"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <Label htmlFor="wm-image">Watermark image (PNG or JPG, e.g. a logo)</Label>
+                      <Input
+                        id="wm-image"
+                        type="file"
+                        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+                        className="mt-1"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const bytes = new Uint8Array(await f.arrayBuffer());
+                          const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+                          const isJpg = bytes[0] === 0xff && bytes[1] === 0xd8;
+                          if (!isPng && !isJpg) {
+                            setError("Use a PNG or JPG image for the watermark.");
+                            return;
+                          }
+                          if (wmImage) URL.revokeObjectURL(wmImage.url);
+                          setWmImage({
+                            name: f.name,
+                            bytes,
+                            mime: isPng ? "image/png" : "image/jpeg",
+                            url: URL.createObjectURL(f),
+                          });
+                          setResult(null);
+                          setError(null);
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between">
+                        <Label htmlFor="wm-img-size">Image size</Label>
+                        <span className="font-mono text-xs tabular-nums">
+                          {imageScalePct}% of page width
+                        </span>
+                      </div>
+                      <input
+                        id="wm-img-size"
+                        type="range"
+                        min={5}
+                        max={100}
+                        value={imageScalePct}
+                        onChange={(e) => setImageScalePct(Number(e.target.value))}
+                        className="mt-1.5 w-full accent-brand"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -199,10 +286,14 @@ function PdfWatermarkPage() {
                     <select
                       id="wm-pos"
                       value={position}
-                      onChange={(e) => setPosition(e.target.value as WatermarkPosition)}
+                      onChange={(e) => {
+                        const next = e.target.value as WatermarkPosition;
+                        setPosition(next);
+                        setRotation(next === "center_diagonal" ? 45 : next === "tiled" ? 35 : 0);
+                      }}
                       className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                     >
-                      <option value="center_diagonal">Center Diagonal (45°)</option>
+                      <option value="center_diagonal">Center</option>
                       <option value="tiled">Tiled Across Page</option>
                       <option value="top_left">Top Left</option>
                       <option value="top_right">Top Right</option>
@@ -243,6 +334,22 @@ function PdfWatermarkPage() {
 
                 <div>
                   <div className="flex justify-between">
+                    <Label htmlFor="wm-rotation">Rotation</Label>
+                    <span className="font-mono text-xs tabular-nums">{rotation}°</span>
+                  </div>
+                  <input
+                    id="wm-rotation"
+                    type="range"
+                    min={0}
+                    max={359}
+                    value={rotation}
+                    onChange={(e) => setRotation(Number(e.target.value))}
+                    className="mt-1.5 w-full accent-brand"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between">
                     <Label htmlFor="wm-opacity">Opacity</Label>
                     <span className="font-mono text-xs tabular-nums">{opacityPct}%</span>
                   </div>
@@ -258,7 +365,11 @@ function PdfWatermarkPage() {
                 </div>
 
                 <ActionFooterBar>
-                  <Button type="button" disabled={busy || !text.trim()} onClick={applyWatermark}>
+                  <Button
+                    type="button"
+                    disabled={busy || (kind === "text" ? !text.trim() : !wmImage)}
+                    onClick={applyWatermark}
+                  >
                     <Stamp /> Apply Watermark
                   </Button>
                 </ActionFooterBar>
@@ -290,19 +401,22 @@ function PdfWatermarkPage() {
                     }`}
                     style={{ opacity: opacityPct / 100 }}
                   >
-                    <span
-                      style={{
-                        fontSize: `${Math.max(10, Math.round(fontSize * 0.36))}px`,
-                        transform:
-                          position === "center_diagonal"
-                            ? "rotate(-45deg)"
-                            : position === "tiled"
-                              ? "rotate(-35deg)"
-                              : undefined,
-                      }}
-                    >
-                      {text || "WATERMARK"}
-                    </span>
+                    {kind === "image" && wmImage ? (
+                      <img
+                        src={wmImage.url}
+                        alt="Watermark"
+                        style={{ width: `${imageScalePct}%`, transform: `rotate(${-rotation}deg)` }}
+                      />
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: `${Math.max(10, Math.round(fontSize * 0.36))}px`,
+                          transform: `rotate(${-rotation}deg)`,
+                        }}
+                      >
+                        {text || "WATERMARK"}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -328,17 +442,11 @@ function PdfWatermarkPage() {
                 <p className="font-mono text-xs text-muted-foreground tabular-nums">
                   {result.fileName} · {formatFileBytes(result.bytes.byteLength)}
                 </p>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    downloadBlob(
-                      new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                      result.fileName,
-                    )
-                  }
-                >
-                  <Download /> Download Watermarked PDF
-                </Button>
+                <DownloadBar
+                  data={result.bytes}
+                  defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                  ext="pdf"
+                />
               </div>
             </div>
           </Panel>

@@ -1,17 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, Download, FilePlus2, GripVertical, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Download,
+  FilePlus2,
+  GripVertical,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ResultMetricStrip,
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-merger")({
   head: () => ({
@@ -19,7 +27,8 @@ export const Route = createFileRoute("/tools/pdf-merger")({
       { title: "PDF Merger — NEXORA" },
       {
         name: "description",
-        content: "Merge multiple PDF files into one document locally in your browser with drag-and-drop reordering.",
+        content:
+          "Merge multiple PDF files into one document locally in your browser with drag-and-drop reordering.",
       },
       { property: "og:title", content: "PDF Merger — NEXORA" },
       { property: "og:type", content: "website" },
@@ -203,7 +212,8 @@ function PdfMergerPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-foreground">{item.name}</p>
                     <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {item.pageCount} {item.pageCount === 1 ? "page" : "pages"} · {formatFileBytes(item.bytes.byteLength)}
+                      {item.pageCount} {item.pageCount === 1 ? "page" : "pages"} ·{" "}
+                      {formatFileBytes(item.bytes.byteLength)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -250,7 +260,9 @@ function PdfMergerPage() {
                 <FilePlus2 /> Merge {queue.length} PDFs
               </Button>
               {queue.length < 2 && (
-                <span className="text-xs text-muted-foreground">Add at least one more PDF to merge.</span>
+                <span className="text-xs text-muted-foreground">
+                  Add at least one more PDF to merge.
+                </span>
               )}
             </ActionFooterBar>
           </Panel>
@@ -266,18 +278,19 @@ function PdfMergerPage() {
               items={[
                 { label: "Input Files", value: String(result.inputCount) },
                 { label: "Total Pages", value: String(result.totalPages), accent: "brand" },
-                { label: "Output Size", value: formatFileBytes(result.bytes.byteLength), accent: "success" },
+                {
+                  label: "Output Size",
+                  value: formatFileBytes(result.bytes.byteLength),
+                  accent: "success",
+                },
               ]}
             />
             <ActionFooterBar>
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }), result.fileName)
-                }
-              >
-                <Download /> Download Merged PDF
-              </Button>
+              <DownloadBar
+                data={result.bytes}
+                defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                ext="pdf"
+              />
               <Button type="button" variant="outline" onClick={resetAll}>
                 Start Over
               </Button>

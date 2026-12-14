@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ResultMetricStrip,
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-to-word")({
   head: () => ({
@@ -19,7 +19,8 @@ export const Route = createFileRoute("/tools/pdf-to-word")({
       { title: "PDF to Word (.docx) — NEXORA" },
       {
         name: "description",
-        content: "Convert selectable PDF text and headings into an editable Microsoft Word (.docx) document in your browser.",
+        content:
+          "Convert selectable PDF text and headings into an editable Microsoft Word (.docx) document in your browser.",
       },
       { property: "og:title", content: "PDF to Word — NEXORA" },
       { property: "og:type", content: "website" },
@@ -31,7 +32,11 @@ export const Route = createFileRoute("/tools/pdf-to-word")({
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 function PdfToWordPage() {
-  const [pdfMeta, setPdfMeta] = useState<{ name: string; bytes: Uint8Array; pageCount: number } | null>(null);
+  const [pdfMeta, setPdfMeta] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    pageCount: number;
+  } | null>(null);
   const [insertPageBreaks, setInsertPageBreaks] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState("");
@@ -88,10 +93,14 @@ function PdfToWordPage() {
         import("@/lib/pdf-browser"),
         import("@/lib/calc/docx-tools"),
       ]);
-      const extracted = await extractPdfStructuredParagraphs(pdfMeta.bytes, pdfMeta.name, (done, total) => {
-        setProgressText(`Analyzing layout on page ${done} of ${total}...`);
-        setProgressPct(total > 0 ? Math.round((done / total) * 90) : null);
-      });
+      const extracted = await extractPdfStructuredParagraphs(
+        pdfMeta.bytes,
+        pdfMeta.name,
+        (done, total) => {
+          setProgressText(`Analyzing layout on page ${done} of ${total}...`);
+          setProgressPct(total > 0 ? Math.round((done / total) * 90) : null);
+        },
+      );
 
       setProgressText("Building .docx Word archive...");
       setProgressPct(95);
@@ -148,7 +157,9 @@ function PdfToWordPage() {
           <div>
             <p className="font-semibold">Honest layout notice</p>
             <p className="mt-0.5">
-              This converter rebuilds headings and flowable paragraphs cleanly for editing in Word, LibreOffice, or Google Docs. Complex tables, charts, embedded photos, and multi-column magazine layouts are not reconstructed pixel-for-pixel.
+              This converter rebuilds headings and flowable paragraphs cleanly for editing in Word,
+              LibreOffice, or Google Docs. Complex tables, charts, embedded photos, and multi-column
+              magazine layouts are not reconstructed pixel-for-pixel.
             </p>
           </div>
         </div>
@@ -202,14 +213,23 @@ function PdfToWordPage() {
             <ResultMetricStrip
               items={[
                 { label: "Pages Processed", value: String(result.totalPages) },
-                { label: "Extracted Paragraphs", value: String(result.paragraphCount), accent: "brand" },
-                { label: "DOCX Size", value: formatFileBytes(result.docxBytes.byteLength), accent: "success" },
+                {
+                  label: "Extracted Paragraphs",
+                  value: String(result.paragraphCount),
+                  accent: "brand",
+                },
+                {
+                  label: "DOCX Size",
+                  value: formatFileBytes(result.docxBytes.byteLength),
+                  accent: "success",
+                },
               ]}
             />
 
             {result.emptyPageCount > 0 && (
               <p className="mt-3 text-xs text-warning-foreground">
-                Note: {result.emptyPageCount} page(s) had no selectable text (likely scanned images) and were marked with a placeholder note inside the .docx.
+                Note: {result.emptyPageCount} page(s) had no selectable text (likely scanned images)
+                and were marked with a placeholder note inside the .docx.
               </p>
             )}
 
@@ -220,7 +240,10 @@ function PdfToWordPage() {
                 </p>
                 <div className="space-y-1.5 text-xs text-foreground">
                   {result.previewLines.map((ln, idx) => (
-                    <p key={idx} className={ln.startsWith("# ") ? "font-semibold" : "text-muted-foreground"}>
+                    <p
+                      key={idx}
+                      className={ln.startsWith("# ") ? "font-semibold" : "text-muted-foreground"}
+                    >
                       {ln}
                     </p>
                   ))}
@@ -229,19 +252,11 @@ function PdfToWordPage() {
             )}
 
             <ActionFooterBar>
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([new Uint8Array(result.docxBytes)], {
-                      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    }),
-                    result.fileName,
-                  )
-                }
-              >
-                <Download /> Download {result.fileName}
-              </Button>
+              <DownloadBar
+                data={result.docxBytes}
+                defaultName={result.fileName.replace(/\.docx$/i, "")}
+                ext="docx"
+              />
             </ActionFooterBar>
           </Panel>
         )}

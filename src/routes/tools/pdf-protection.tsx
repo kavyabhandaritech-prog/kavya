@@ -7,13 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ResultMetricStrip,
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-protection")({
   head: () => ({
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/tools/pdf-protection")({
       { title: "PDF Protection (Password Lock) — NEXORA" },
       {
         name: "description",
-        content: "Add password encryption and viewing/printing permissions to PDF files locally in your browser.",
+        content:
+          "Add password encryption and viewing/printing permissions to PDF files locally in your browser.",
       },
       { property: "og:title", content: "PDF Protection — NEXORA" },
       { property: "og:type", content: "website" },
@@ -33,7 +34,11 @@ export const Route = createFileRoute("/tools/pdf-protection")({
 const MAX_FILE_BYTES = 45 * 1024 * 1024;
 
 function PdfProtectionPage() {
-  const [pdfFile, setPdfFile] = useState<{ name: string; bytes: Uint8Array; pageCount: number } | null>(null);
+  const [pdfFile, setPdfFile] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    pageCount: number;
+  } | null>(null);
   const [userPassword, setUserPassword] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [showPasswords, setShowPasswords] = useState(false);
@@ -235,12 +240,17 @@ function PdfProtectionPage() {
             <div className="mt-4 flex items-start gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0 text-brand" />
               <span>
-                Note: Password recovery is not possible once encrypted. Store your password safely before sharing or deleting the original copy.
+                Note: Password recovery is not possible once encrypted. Store your password safely
+                before sharing or deleting the original copy.
               </span>
             </div>
 
             <ActionFooterBar>
-              <Button type="button" disabled={busy || (!userPassword && !ownerPassword)} onClick={applyProtection}>
+              <Button
+                type="button"
+                disabled={busy || (!userPassword && !ownerPassword)}
+                onClick={applyProtection}
+              >
                 <FileKey2 /> Protect PDF
               </Button>
             </ActionFooterBar>
@@ -256,22 +266,20 @@ function PdfProtectionPage() {
             <ResultMetricStrip
               items={[
                 { label: "Protected Pages", value: String(result.pageCount), accent: "brand" },
-                { label: "Encrypted File Size", value: formatFileBytes(result.bytes.byteLength), accent: "success" },
+                {
+                  label: "Encrypted File Size",
+                  value: formatFileBytes(result.bytes.byteLength),
+                  accent: "success",
+                },
                 { label: "Standard", value: "RC4-128 (PDF V2/R3)" },
               ]}
             />
             <ActionFooterBar>
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                    result.fileName,
-                  )
-                }
-              >
-                <Download /> Download Protected PDF
-              </Button>
+              <DownloadBar
+                data={result.bytes}
+                defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                ext="pdf"
+              />
             </ActionFooterBar>
           </Panel>
         )}

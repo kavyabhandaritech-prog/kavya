@@ -1,5 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, Download, Loader2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatFileBytes } from "@/lib/calc/numbers-format";
+import { sanitizeDownloadName } from "@/lib/calc/pdf-tools";
+import { downloadBlob } from "@/lib/xlsx-export";
 
 interface FileDropZoneProps {
   accept: string;
@@ -130,7 +134,10 @@ export function ResultMetricStrip({
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {items.map((item) => (
-        <div key={item.label} className="rounded-lg border border-border bg-secondary/35 px-3.5 py-2.5">
+        <div
+          key={item.label}
+          className="rounded-lg border border-border bg-secondary/35 px-3.5 py-2.5"
+        >
           <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             {item.label}
           </div>
@@ -155,4 +162,91 @@ export function ResultMetricStrip({
 
 export function ActionFooterBar({ children }: { children: ReactNode }) {
   return <div className="mt-4 flex flex-wrap items-center gap-2.5">{children}</div>;
+}
+
+const DOWNLOAD_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  zip: "application/zip",
+  png: "image/png",
+};
+
+/**
+ * Standard result footer for file tools: editable file name, output size (and before/after
+ * when originalBytes is given), and a download button that shows the name and size.
+ */
+export function DownloadBar({
+  data,
+  defaultName,
+  ext,
+  originalBytes,
+}: {
+  data: Uint8Array | Blob;
+  defaultName: string;
+  ext: "pdf" | "docx" | "xlsx" | "zip" | "png";
+  originalBytes?: number | undefined;
+}) {
+  const [name, setName] = useState(defaultName);
+  const [lastDefault, setLastDefault] = useState(defaultName);
+  if (lastDefault !== defaultName) {
+    setLastDefault(defaultName);
+    setName(defaultName);
+  }
+  const size = data instanceof Blob ? data.size : data.byteLength;
+  const finalName = sanitizeDownloadName(name, ext, defaultName || "download");
+  const saved = originalBytes ? 1 - size / originalBytes : null;
+
+  function download() {
+    const blob =
+      data instanceof Blob
+        ? data
+        : new Blob([new Uint8Array(data)], {
+            type: DOWNLOAD_MIME[ext] ?? "application/octet-stream",
+          });
+    downloadBlob(blob, finalName);
+  }
+
+  return (
+    <div
+      className="mt-4 w-full rounded-lg border border-border bg-secondary/30 p-3"
+      data-testid="download-bar"
+    >
+      <label className="text-xs font-medium text-muted-foreground" htmlFor="download-name">
+        File name
+      </label>
+      <div className="mt-1 flex items-center gap-1.5">
+        <input
+          id="download-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+        />
+        <span className="text-sm text-muted-foreground">.{ext}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm tabular-nums text-muted-foreground">
+          {originalBytes ? (
+            <>
+              {formatFileBytes(originalBytes)} →{" "}
+              <span className="font-semibold text-foreground">{formatFileBytes(size)}</span>
+              {saved !== null && (
+                <span className={saved > 0 ? "ml-2 text-success" : "ml-2"}>
+                  {saved > 0 ? `${Math.round(saved * 100)}% smaller` : "no reduction"}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              Output size:{" "}
+              <span className="font-semibold text-foreground">{formatFileBytes(size)}</span>
+            </>
+          )}
+        </p>
+        <Button type="button" onClick={download}>
+          <Download /> Download {finalName} ({formatFileBytes(size)})
+        </Button>
+      </div>
+    </div>
+  );
 }

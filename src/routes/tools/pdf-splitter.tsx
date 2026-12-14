@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ToolErrorAlert,
@@ -21,7 +22,8 @@ export const Route = createFileRoute("/tools/pdf-splitter")({
       { title: "PDF Splitter — NEXORA" },
       {
         name: "description",
-        content: "Split PDF files by custom page ranges, extract selected pages, and download individual PDFs or a ZIP archive.",
+        content:
+          "Split PDF files by custom page ranges, extract selected pages, and download individual PDFs or a ZIP archive.",
       },
       { property: "og:title", content: "PDF Splitter — NEXORA" },
       { property: "og:type", content: "website" },
@@ -49,7 +51,10 @@ function PdfSplitterPage() {
   const [progressText, setProgressText] = useState("");
   const [progressPct, setProgressPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [outputs, setOutputs] = useState<{ name: string; bytes: Uint8Array; pageCount: number }[]>([]);
+  const [outputs, setOutputs] = useState<{ name: string; bytes: Uint8Array; pageCount: number }[]>(
+    [],
+  );
+  const [zipBlob, setZipBlob] = useState<Blob | null>(null);
 
   async function handleFiles(files: File[]) {
     const f = files[0];
@@ -87,7 +92,8 @@ function PdfSplitterPage() {
       const { thumbnails } = await renderPdfThumbnails(bytes, f.name, {
         scale: 0.34,
         maxPages: 60,
-        onProgress: (done, total) => setProgressPct(total > 0 ? Math.round((done / total) * 100) : null),
+        onProgress: (done, total) =>
+          setProgressPct(total > 0 ? Math.round((done / total) * 100) : null),
       });
 
       setPdfFile({ name: f.name, bytes, pageCount: loaded.pageCount, thumbs: thumbnails });
@@ -104,7 +110,9 @@ function PdfSplitterPage() {
 
   function togglePage(pageNum: number) {
     setSelectedPages((prev) =>
-      prev.includes(pageNum) ? prev.filter((p) => p !== pageNum) : [...prev, pageNum].sort((a, b) => a - b),
+      prev.includes(pageNum)
+        ? prev.filter((p) => p !== pageNum)
+        : [...prev, pageNum].sort((a, b) => a - b),
     );
   }
 
@@ -115,9 +123,8 @@ function PdfSplitterPage() {
     setBusy(true);
     setProgressText("Splitting PDF pages...");
     try {
-      const { buildFixedSplitRanges, parsePageRanges, splitOrExtractPdf } = await import(
-        "@/lib/calc/pdf-tools"
-      );
+      const { buildFixedSplitRanges, parsePageRanges, splitOrExtractPdf } =
+        await import("@/lib/calc/pdf-tools");
       let groups: number[][] = [];
       if (splitMode === "extract_single") {
         if (selectedPages.length > 0 && rangeInput.trim() === "") {
@@ -154,21 +161,13 @@ function PdfSplitterPage() {
         return;
       }
       setOutputs(res.files);
-    } finally {
-      setBusy(false);
-      setProgressText("");
-    }
-  }
-
-  async function downloadZip() {
-    if (outputs.length === 0) return;
-    setBusy(true);
-    setProgressText("Creating ZIP archive...");
-    try {
-      const { buildZipFromFiles } = await import("@/lib/pdf-browser");
-      const blob = await buildZipFromFiles(outputs.map((o) => ({ name: o.name, bytes: o.bytes })));
-      const base = (pdfFile?.name ?? "split").replace(/\.pdf$/i, "");
-      downloadBlob(blob, `${base}-split-pdfs.zip`);
+      setZipBlob(null);
+      if (res.files.length > 1) {
+        const { buildZipFromFiles } = await import("@/lib/pdf-browser");
+        setZipBlob(
+          await buildZipFromFiles(res.files.map((o) => ({ name: o.name, bytes: o.bytes }))),
+        );
+      }
     } finally {
       setBusy(false);
       setProgressText("");
@@ -218,7 +217,8 @@ function PdfSplitterPage() {
             title="2. Preview & Split Settings"
             action={
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {pdfFile.name} · {pdfFile.pageCount} pages · {formatFileBytes(pdfFile.bytes.byteLength)}
+                {pdfFile.name} · {pdfFile.pageCount} pages ·{" "}
+                {formatFileBytes(pdfFile.bytes.byteLength)}
               </span>
             }
           >
@@ -364,17 +364,13 @@ function PdfSplitterPage() {
         {outputs.length > 0 && (
           <Panel
             title={`3. Split Outputs (${outputs.length} ${outputs.length === 1 ? "file" : "files"})`}
-            action={
-              outputs.length > 1 && (
-                <Button type="button" size="sm" onClick={downloadZip}>
-                  <Archive /> Download All as ZIP
-                </Button>
-              )
-            }
+            action={undefined}
           >
             <div className="mb-3 flex items-center gap-2 text-sm font-medium text-success">
               <CheckCircle2 className="size-4" />
-              <span>Generated {outputs.length} valid PDF {outputs.length === 1 ? "file" : "files"}.</span>
+              <span>
+                Generated {outputs.length} valid PDF {outputs.length === 1 ? "file" : "files"}.
+              </span>
             </div>
             <ul className="space-y-2">
               {outputs.map((out) => (
@@ -385,7 +381,8 @@ function PdfSplitterPage() {
                   <div>
                     <p className="font-medium text-foreground">{out.name}</p>
                     <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {out.pageCount} {out.pageCount === 1 ? "page" : "pages"} · {formatFileBytes(out.bytes.byteLength)}
+                      {out.pageCount} {out.pageCount === 1 ? "page" : "pages"} ·{" "}
+                      {formatFileBytes(out.bytes.byteLength)}
                     </p>
                   </div>
                   <Button
@@ -393,7 +390,10 @@ function PdfSplitterPage() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      downloadBlob(new Blob([new Uint8Array(out.bytes)], { type: "application/pdf" }), out.name)
+                      downloadBlob(
+                        new Blob([new Uint8Array(out.bytes)], { type: "application/pdf" }),
+                        out.name,
+                      )
                     }
                   >
                     <Download /> Download
@@ -401,6 +401,20 @@ function PdfSplitterPage() {
                 </li>
               ))}
             </ul>
+            {outputs.length === 1 && outputs[0] && (
+              <DownloadBar
+                data={outputs[0].bytes}
+                defaultName={outputs[0].name.replace(/\.pdf$/i, "")}
+                ext="pdf"
+              />
+            )}
+            {outputs.length > 1 && zipBlob && (
+              <DownloadBar
+                data={zipBlob}
+                defaultName={`${(pdfFile?.name ?? "split").replace(/\.pdf$/i, "")}-split`}
+                ext="zip"
+              />
+            )}
           </Panel>
         )}
       </div>

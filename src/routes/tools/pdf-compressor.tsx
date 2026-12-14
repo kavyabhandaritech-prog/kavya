@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ResultMetricStrip,
@@ -13,7 +14,6 @@ import {
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
 import type { CompressionEvaluation } from "@/lib/calc/pdf-tools";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-compressor")({
   head: () => ({
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/tools/pdf-compressor")({
       { title: "PDF Compressor — NEXORA" },
       {
         name: "description",
-        content: "Compress PDF files locally in your browser with honest file size reduction metrics and quality options.",
+        content:
+          "Compress PDF files locally in your browser with honest file size reduction metrics and quality options.",
       },
       { property: "og:title", content: "PDF Compressor — NEXORA" },
       { property: "og:type", content: "website" },
@@ -178,7 +179,8 @@ function PdfCompressorPage() {
             title="2. Compression Settings"
             action={
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {pdfFile.name} · {pdfFile.pageCount} pages · Original: {formatFileBytes(pdfFile.bytes.byteLength)}
+                {pdfFile.name} · {pdfFile.pageCount} pages · Original:{" "}
+                {formatFileBytes(pdfFile.bytes.byteLength)}
               </span>
             }
           >
@@ -187,18 +189,18 @@ function PdfCompressorPage() {
                 [
                   {
                     id: "lossless",
-                    title: "Lossless Stream Optimize",
-                    desc: "Keeps crisp text & vectors selectable. Best for digital/text PDFs.",
+                    title: "Low compression",
+                    desc: "Best quality. Text and vectors stay sharp and selectable; smaller savings.",
                   },
                   {
                     id: "balanced",
-                    title: "Balanced (~100 DPI)",
-                    desc: "Good readability for scanned invoices, forms & bank PDFs.",
+                    title: "Medium compression",
+                    desc: "Good quality, good savings (~100 DPI). Recommended for scans.",
                   },
                   {
                     id: "strong",
-                    title: "Strong (~72 DPI)",
-                    desc: "Smallest scan output for quick email & portal uploads.",
+                    title: "High compression",
+                    desc: "Smallest file, lower quality (~72 DPI). For email and portal uploads.",
                   },
                 ] as const
               ).map((opt) => (
@@ -225,7 +227,9 @@ function PdfCompressorPage() {
               <div className="mt-4 max-w-md">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="pdf-jpg-quality">Image Quality</Label>
-                  <span className="font-mono text-xs font-semibold tabular-nums">{qualityPct}%</span>
+                  <span className="font-mono text-xs font-semibold tabular-nums">
+                    {qualityPct}%
+                  </span>
                 </div>
                 <input
                   id="pdf-jpg-quality"
@@ -278,24 +282,21 @@ function PdfCompressorPage() {
                 <p>{result.evaluation.honestSummary}</p>
                 {!result.evaluation.shrank && (
                   <p className="mt-1 text-muted-foreground">
-                    If this PDF already contains compressed images or compact fonts, browser re-encoding cannot shrink it further without lowering DPI/quality. Keep your original file if it is smaller.
+                    If this PDF already contains compressed images or compact fonts, browser
+                    re-encoding cannot shrink it further without lowering DPI/quality. Keep your
+                    original file if it is smaller.
                   </p>
                 )}
               </div>
             </div>
 
             <ActionFooterBar>
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                    result.fileName,
-                  )
-                }
-              >
-                <Download /> Download {result.fileName}
-              </Button>
+              <DownloadBar
+                data={result.bytes}
+                defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                ext="pdf"
+                originalBytes={pdfFile?.bytes.byteLength}
+              />
             </ActionFooterBar>
           </Panel>
         )}
