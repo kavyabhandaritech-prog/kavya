@@ -1,4 +1,14 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  clip,
+  degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
+  rgb,
+} from "pdf-lib";
 import { round2 } from "./numbers";
 
 export interface PageRangeParseOk {
@@ -23,12 +33,19 @@ export function parsePageRanges(
 ): PageRangeParseOk | PageRangeParseErr {
   if (totalPages <= 0) return { ok: false, error: "PDF has no pages." };
   const raw = input.trim();
-  if (!raw) return { ok: false, error: `Enter page numbers or ranges between 1 and ${totalPages}.` };
+  if (!raw)
+    return { ok: false, error: `Enter page numbers or ranges between 1 and ${totalPages}.` };
 
   const groupStrings = options.splitOnCommaAsSeparateFiles
-    ? raw.split(/[;,]+/).map((s) => s.trim()).filter(Boolean)
+    ? raw
+        .split(/[;,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     : raw.includes(";")
-      ? raw.split(";").map((s) => s.trim()).filter(Boolean)
+      ? raw
+          .split(";")
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [raw];
 
   if (groupStrings.length === 0) {
@@ -39,7 +56,10 @@ export function parsePageRanges(
   const flatPages: number[] = [];
 
   for (const grpStr of groupStrings) {
-    const parts = grpStr.split(",").map((s) => s.trim()).filter(Boolean);
+    const parts = grpStr
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (parts.length === 0) {
       return { ok: false, error: `Empty range group "${grpStr}".` };
     }
@@ -150,7 +170,10 @@ export type PdfLoadResult =
   | { ok: true; doc: PDFDocument; pageCount: number }
   | { ok: false; reason: "encrypted" | "corrupted"; message: string };
 
-export async function loadPdfSafely(bytes: Uint8Array, fileLabel = "this PDF"): Promise<PdfLoadResult> {
+export async function loadPdfSafely(
+  bytes: Uint8Array,
+  fileLabel = "this PDF",
+): Promise<PdfLoadResult> {
   if (!bytes || bytes.byteLength === 0) {
     return {
       ok: false,
@@ -212,7 +235,10 @@ export async function splitOrExtractPdf(
   bytes: Uint8Array,
   groups: number[][],
   baseName: string,
-): Promise<{ ok: true; files: { name: string; bytes: Uint8Array; pageCount: number }[] } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; files: { name: string; bytes: Uint8Array; pageCount: number }[] }
+  | { ok: false; error: string }
+> {
   if (groups.length === 0) return { ok: false, error: "No pages selected." };
   const loaded = await loadPdfSafely(bytes, baseName);
   if (!loaded.ok) return { ok: false, error: loaded.message };
@@ -229,7 +255,10 @@ export async function splitOrExtractPdf(
     const outBytes = await outDoc.save({ useObjectStreams: true });
     const suffix =
       groups.length === 1
-        ? `extracted-${indices.map((idx) => idx + 1).slice(0, 4).join("_")}${indices.length > 4 ? "_etc" : ""}`
+        ? `extracted-${indices
+            .map((idx) => idx + 1)
+            .slice(0, 4)
+            .join("_")}${indices.length > 4 ? "_etc" : ""}`
         : `part-${String(i + 1).padStart(2, "0")}`;
     files.push({
       name: `${cleanBase}-${suffix}.pdf`,
@@ -251,14 +280,18 @@ export async function reorderAndRotatePdf(
   ops: PageTransformOp[],
   fileLabel = "PDF",
 ): Promise<{ ok: true; bytes: Uint8Array; pageCount: number } | { ok: false; error: string }> {
-  if (ops.length === 0) return { ok: false, error: "At least one page must remain in the output PDF." };
+  if (ops.length === 0)
+    return { ok: false, error: "At least one page must remain in the output PDF." };
   const loaded = await loadPdfSafely(bytes, fileLabel);
   if (!loaded.ok) return { ok: false, error: loaded.message };
 
   const total = loaded.pageCount;
   for (const op of ops) {
     if (op.originalIndex < 0 || op.originalIndex >= total) {
-      return { ok: false, error: `Invalid page reference ${op.originalIndex + 1} for ${total}-page PDF.` };
+      return {
+        ok: false,
+        error: `Invalid page reference ${op.originalIndex + 1} for ${total}-page PDF.`,
+      };
     }
   }
 
@@ -285,7 +318,9 @@ export async function compressPdfLossless(
   bytes: Uint8Array,
   targetBytes: number | null = null,
   fileLabel = "PDF",
-): Promise<{ ok: true; bytes: Uint8Array; evaluation: CompressionEvaluation } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; bytes: Uint8Array; evaluation: CompressionEvaluation } | { ok: false; error: string }
+> {
   const loaded = await loadPdfSafely(bytes, fileLabel);
   if (!loaded.ok) return { ok: false, error: loaded.message };
 
@@ -313,13 +348,24 @@ export async function createSampleBankStatementPdf(): Promise<Uint8Array> {
   const page1 = doc.addPage([595, 842]);
   const linesP1 = [
     { text: "HDFC BANK LTD - STATEMENT OF ACCOUNT", isBold: true, size: 12 },
-    { text: "Account No: XXXX0048192045   Period: 01/04/2025 to 15/04/2025", isBold: false, size: 9 },
+    {
+      text: "Account No: XXXX0048192045   Period: 01/04/2025 to 15/04/2025",
+      isBold: false,
+      size: 9,
+    },
     { text: "Opening Balance: 2,50,000.00 Cr", isBold: true, size: 9 },
     { text: "", isBold: false, size: 9 },
   ];
   let y = 795;
   for (const l of linesP1) {
-    if (l.text) page1.drawText(l.text, { x: 35, y, size: l.size, font: l.isBold ? bold : font, color: rgb(0.1, 0.1, 0.1) });
+    if (l.text)
+      page1.drawText(l.text, {
+        x: 35,
+        y,
+        size: l.size,
+        font: l.isBold ? bold : font,
+        color: rgb(0.1, 0.1, 0.1),
+      });
     y -= 18;
   }
 
@@ -331,27 +377,85 @@ export async function createSampleBankStatementPdf(): Promise<Uint8Array> {
   ) => {
     const xs = [35, 105, 290, 375, 445, 515];
     cols.forEach((c, idx) => {
-      if (c) pg.drawText(c, { x: xs[idx]!, y: yPos, size: 8, font: isHead ? bold : font, color: rgb(0.1, 0.1, 0.1) });
+      if (c)
+        pg.drawText(c, {
+          x: xs[idx]!,
+          y: yPos,
+          size: 8,
+          font: isHead ? bold : font,
+          color: rgb(0.1, 0.1, 0.1),
+        });
     });
   };
 
-  drawRow(page1, y, ["Date", "Narration", "Chq./Ref.No.", "Withdrawal", "Deposit", "Closing Balance"], true);
+  drawRow(
+    page1,
+    y,
+    ["Date", "Narration", "Chq./Ref.No.", "Withdrawal", "Deposit", "Closing Balance"],
+    true,
+  );
   y -= 18;
-  drawRow(page1, y, ["02/04/2025", "NEFT CR-BHARAT TRADERS", "UTR504029182", "", "85,000.00", "3,35,000.00"]);
+  drawRow(page1, y, [
+    "02/04/2025",
+    "NEFT CR-BHARAT TRADERS",
+    "UTR504029182",
+    "",
+    "85,000.00",
+    "3,35,000.00",
+  ]);
   y -= 16;
-  drawRow(page1, y, ["04/04/2025", "CHQ PAID-OFFICE RENT APR", "CHQ004128", "32,000.00", "", "3,03,000.00"]);
+  drawRow(page1, y, [
+    "04/04/2025",
+    "CHQ PAID-OFFICE RENT APR",
+    "CHQ004128",
+    "32,000.00",
+    "",
+    "3,03,000.00",
+  ]);
   y -= 16;
-  drawRow(page1, y, ["07/04/2025", "UPI/CLOUD HOSTING INV", "UPI50981122", "4,720.00", "", "2,98,280.00"]);
+  drawRow(page1, y, [
+    "07/04/2025",
+    "UPI/CLOUD HOSTING INV",
+    "UPI50981122",
+    "4,720.00",
+    "",
+    "2,98,280.00",
+  ]);
 
   const page2 = doc.addPage([595, 842]);
   let y2 = 795;
-  drawRow(page2, y2, ["Date", "Narration", "Chq./Ref.No.", "Withdrawal", "Deposit", "Closing Balance"], true);
+  drawRow(
+    page2,
+    y2,
+    ["Date", "Narration", "Chq./Ref.No.", "Withdrawal", "Deposit", "Closing Balance"],
+    true,
+  );
   y2 -= 18;
-  drawRow(page2, y2, ["10/04/2025", "GST PMT-06 TAX CHALLAN", "REF88776655", "18,450.00", "", "2,79,830.00"]);
+  drawRow(page2, y2, [
+    "10/04/2025",
+    "GST PMT-06 TAX CHALLAN",
+    "REF88776655",
+    "18,450.00",
+    "",
+    "2,79,830.00",
+  ]);
   y2 -= 16;
-  drawRow(page2, y2, ["14/04/2025", "IMPS CR-SUNRISE ENT", "IMPS7744110", "", "45,000.00", "3,24,830.00"]);
+  drawRow(page2, y2, [
+    "14/04/2025",
+    "IMPS CR-SUNRISE ENT",
+    "IMPS7744110",
+    "",
+    "45,000.00",
+    "3,24,830.00",
+  ]);
   y2 -= 24;
-  page2.drawText("Closing Balance: 3,24,830.00 Cr", { x: 35, y: y2, size: 9, font: bold, color: rgb(0.1, 0.1, 0.1) });
+  page2.drawText("Closing Balance: 3,24,830.00 Cr", {
+    x: 35,
+    y: y2,
+    size: 9,
+    font: bold,
+    color: rgb(0.1, 0.1, 0.1),
+  });
 
   return await doc.save();
 }
@@ -365,21 +469,34 @@ export async function createSampleMultiPagePdf(title: string, pageCount = 4): Pr
   for (let i = 1; i <= pageCount; i++) {
     const page = doc.addPage([595, 842]);
     page.drawRectangle({ x: 40, y: 740, width: 515, height: 60, color: rgb(0.94, 0.96, 0.99) });
-    page.drawText(`${title} — Page ${i} of ${pageCount}`, { x: 56, y: 765, size: 18, font: bold, color: rgb(0.12, 0.18, 0.38) });
-    page.drawText(`Sample working paper generated locally in NEXORA.`, { x: 56, y: 700, size: 12, font: body, color: rgb(0.25, 0.25, 0.25) });
-    page.drawText(`Use this PDF to test Merge, Split, Extract, Rotate, Reorder, and Compress.`, { x: 56, y: 678, size: 11, font: body, color: rgb(0.4, 0.4, 0.4) });
+    page.drawText(`${title} — Page ${i} of ${pageCount}`, {
+      x: 56,
+      y: 765,
+      size: 18,
+      font: bold,
+      color: rgb(0.12, 0.18, 0.38),
+    });
+    page.drawText(`Sample working paper generated locally in NEXORA.`, {
+      x: 56,
+      y: 700,
+      size: 12,
+      font: body,
+      color: rgb(0.25, 0.25, 0.25),
+    });
+    page.drawText(`Use this PDF to test Merge, Split, Extract, Rotate, Reorder, and Compress.`, {
+      x: 56,
+      y: 678,
+      size: 11,
+      font: body,
+      color: rgb(0.4, 0.4, 0.4),
+    });
   }
 
   return await doc.save();
 }
 
 export type WatermarkPosition =
-  | "center_diagonal"
-  | "top_left"
-  | "top_right"
-  | "bottom_left"
-  | "bottom_right"
-  | "tiled";
+  "center_diagonal" | "top_left" | "top_right" | "bottom_left" | "bottom_right" | "tiled";
 
 export interface PdfWatermarkOptions {
   text: string;
@@ -427,7 +544,15 @@ export async function watermarkPdf(
       const stepY = 140;
       for (let gx = 40; gx < width; gx += stepX) {
         for (let gy = 50; gy < height; gy += stepY) {
-          page.drawText(safeText, { x: gx, y: gy, size, font, color, opacity, rotate: degrees(35) });
+          page.drawText(safeText, {
+            x: gx,
+            y: gy,
+            size,
+            font,
+            color,
+            opacity,
+            rotate: degrees(35),
+          });
         }
       }
     } else {
@@ -452,12 +577,7 @@ export async function watermarkPdf(
 }
 
 export type PageNumberPosition =
-  | "bottom_center"
-  | "bottom_left"
-  | "bottom_right"
-  | "top_center"
-  | "top_left"
-  | "top_right";
+  "bottom_center" | "bottom_left" | "bottom_right" | "top_center" | "top_left" | "top_right";
 
 export interface PdfPageNumberOptions {
   position: PageNumberPosition;
@@ -471,7 +591,10 @@ export async function numberPdfPages(
   pdfBytes: Uint8Array,
   options: PdfPageNumberOptions,
   fileLabel = "PDF",
-): Promise<{ ok: true; bytes: Uint8Array; pageCount: number; numberedPages: number } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; bytes: Uint8Array; pageCount: number; numberedPages: number }
+  | { ok: false; error: string }
+> {
   const loaded = await loadPdfSafely(pdfBytes, fileLabel);
   if (!loaded.ok) return { ok: false, error: loaded.message };
 
@@ -517,10 +640,61 @@ export interface PdfReadyImageInput {
   bytes: Uint8Array;
 }
 
+export type ImageFitMode = "contain" | "cover" | "original";
+
 export interface ImageToPdfOptions {
   pageSize: "a4" | "letter" | "legal" | "fit";
   orientation: "portrait" | "landscape";
   marginPt?: number;
+  /** contain = fit to page, cover = fill page (cropped), original = actual size at 96 dpi. */
+  fit?: ImageFitMode;
+}
+
+export const PDF_MARGIN_PRESETS = { none: 0, small: 18, medium: 36, large: 72 } as const;
+export type PdfMarginPreset = keyof typeof PDF_MARGIN_PRESETS;
+
+/** Where to draw an image inside the printable box. Pure, so it can be tested. */
+export function computeImagePlacement(
+  imgW: number,
+  imgH: number,
+  box: { x: number; y: number; width: number; height: number },
+  fit: ImageFitMode,
+): { x: number; y: number; width: number; height: number; scaledDown: boolean } {
+  let scale: number;
+  let scaledDown = false;
+  if (fit === "cover") {
+    scale = Math.max(box.width / imgW, box.height / imgH);
+  } else if (fit === "original") {
+    scale = 0.75; // CSS px (96 dpi) → PDF points (72 dpi)
+    const fitScale = Math.min(box.width / imgW, box.height / imgH);
+    if (scale > fitScale) {
+      scale = fitScale;
+      scaledDown = true;
+    }
+  } else {
+    scale = Math.min(box.width / imgW, box.height / imgH);
+  }
+  const width = imgW * scale;
+  const height = imgH * scale;
+  return {
+    x: box.x + (box.width - width) / 2,
+    y: box.y + (box.height - height) / 2,
+    width,
+    height,
+    scaledDown,
+  };
+}
+
+/** Safe download name: strips path/illegal characters and ensures a single .pdf extension. */
+export function sanitizePdfFileName(input: string, fallback = "images-combined"): string {
+  const base = input
+    .replace(/\.pdf$/i, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.-]+|[\s.-]+$/g, "")
+    .slice(0, 120);
+  return `${base || fallback}.pdf`;
 }
 
 export async function imagesToPdf(
@@ -570,12 +744,27 @@ export async function imagesToPdf(
     const page = doc.addPage(pageDims);
     const availW = Math.max(32, pageDims[0] - margin * 2);
     const availH = Math.max(32, pageDims[1] - margin * 2);
-    const scale = Math.min(availW / embedded.width, availH / embedded.height);
-    const drawW = embedded.width * scale;
-    const drawH = embedded.height * scale;
-    const x = (pageDims[0] - drawW) / 2;
-    const y = (pageDims[1] - drawH) / 2;
-    page.drawImage(embedded, { x, y, width: drawW, height: drawH });
+    const box = {
+      x: (pageDims[0] - availW) / 2,
+      y: (pageDims[1] - availH) / 2,
+      width: availW,
+      height: availH,
+    };
+    const fit = options.fit ?? "contain";
+    const place = computeImagePlacement(embedded.width, embedded.height, box, fit);
+    if (fit === "cover") {
+      // Clip to the printable box so the cropped overflow doesn't spill into the margins.
+      page.pushOperators(
+        pushGraphicsState(),
+        rectangle(box.x, box.y, box.width, box.height),
+        clip(),
+        endPath(),
+      );
+      page.drawImage(embedded, place);
+      page.pushOperators(popGraphicsState());
+    } else {
+      page.drawImage(embedded, place);
+    }
   }
 
   const outBytes = await doc.save({ useObjectStreams: true });

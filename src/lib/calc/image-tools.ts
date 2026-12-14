@@ -24,7 +24,10 @@ function gcd(a: number, b: number): number {
   return x || 1;
 }
 
-export function formatAspectRatio(width: number, height: number): { label: string; decimal: number } {
+export function formatAspectRatio(
+  width: number,
+  height: number,
+): { label: string; decimal: number } {
   if (width <= 0 || height <= 0) return { label: "—", decimal: 0 };
   const d = gcd(width, height);
   const wRatio = Math.round(width / d);
@@ -47,7 +50,13 @@ export function inspectImageBytes(bytes: Uint8Array, fileName = ""): ImageBinary
   let height: number | null = null;
   let hasAlphaHint: boolean | null = null;
 
-  if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+  if (
+    bytes.length >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
     format = "PNG";
     mimeGuess = "image/png";
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -87,7 +96,12 @@ export function inspectImageBytes(bytes: Uint8Array, fileName = ""): ImageBinary
   ) {
     format = "WebP";
     mimeGuess = "image/webp";
-    const chunk = String.fromCharCode(bytes[12] ?? 0, bytes[13] ?? 0, bytes[14] ?? 0, bytes[15] ?? 0);
+    const chunk = String.fromCharCode(
+      bytes[12] ?? 0,
+      bytes[13] ?? 0,
+      bytes[14] ?? 0,
+      bytes[15] ?? 0,
+    );
     if (chunk === "VP8X" && bytes.length >= 30) {
       width = 1 + ((bytes[24] ?? 0) | ((bytes[25] ?? 0) << 8) | ((bytes[26] ?? 0) << 16));
       height = 1 + ((bytes[27] ?? 0) | ((bytes[28] ?? 0) << 8) | ((bytes[29] ?? 0) << 16));
@@ -103,7 +117,7 @@ export function inspectImageBytes(bytes: Uint8Array, fileName = ""): ImageBinary
       const b3 = bytes[24] ?? 0;
       width = 1 + (b0 | ((b1 & 0x3f) << 8));
       height = 1 + (((b1 & 0xc0) >> 6) | (b2 << 2) | ((b3 & 0x0f) << 10));
-      hasAlphaHint = ((b3 & 0x10) !== 0);
+      hasAlphaHint = (b3 & 0x10) !== 0;
     }
   } else if (bytes.length >= 10 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
     format = "GIF";
@@ -171,7 +185,12 @@ export interface PassportPaperSpec {
 }
 
 export const PASSPORT_PAPER_SPECS: PassportPaperSpec[] = [
-  { id: "4x6", label: "4 x 6 inch Photo Print (101.6 x 152.4 mm)", widthMm: 101.6, heightMm: 152.4 },
+  {
+    id: "4x6",
+    label: "4 x 6 inch Photo Print (101.6 x 152.4 mm)",
+    widthMm: 101.6,
+    heightMm: 152.4,
+  },
   { id: "a4", label: "A4 Sheet (210 x 297 mm)", widthMm: 210, heightMm: 297 },
   { id: "5x7", label: "5 x 7 inch Sheet (127 x 177.8 mm)", widthMm: 127, heightMm: 177.8 },
   { id: "a5", label: "A5 Sheet (148 x 210 mm)", widthMm: 148, heightMm: 210 },
@@ -247,4 +266,11 @@ export function computePassportSheetLayout(params: {
     startYMm,
     positionsMm,
   };
+}
+
+/** Longest image side (px) kept in an Image-to-PDF at a given quality (0.3–1). 1 = keep original. */
+export function pdfImageMaxSide(quality: number): number {
+  if (quality >= 1) return Number.POSITIVE_INFINITY;
+  const q = Math.max(0.3, quality);
+  return Math.round(1000 + ((q - 0.3) / 0.7) * 2600); // 1000 px at 0.3 → 3600 px at ~1
 }
