@@ -1,8 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, Download, FileUp, GripVertical, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Download,
+  FileUp,
+  GripVertical,
+  Lock,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
@@ -12,6 +24,12 @@ import {
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
+import {
+  PDF_MARGIN_PRESETS,
+  sanitizePdfFileName,
+  type ImageFitMode,
+  type PdfMarginPreset,
+} from "@/lib/calc/pdf-tools";
 import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/image-to-pdf")({
@@ -20,7 +38,8 @@ export const Route = createFileRoute("/tools/image-to-pdf")({
       { title: "Image to PDF — NEXORA" },
       {
         name: "description",
-        content: "Convert JPG, PNG, and WebP images into a multi-page PDF locally with drag-and-drop sorting and A4/Letter sizing.",
+        content:
+          "Convert JPG, PNG, and WebP images into a PDF locally: reorder pages, pick size, fit, margins and quality, add a password, and preview before download.",
       },
       { property: "og:title", content: "Image to PDF — NEXORA" },
       { property: "og:type", content: "website" },
@@ -46,11 +65,38 @@ function ImageToPdfPage() {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [pageSize, setPageSize] = useState<"a4" | "letter" | "legal" | "fit">("a4");
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
-  const [marginPt, setMarginPt] = useState<number>(24);
+  const [margin, setMargin] = useState<PdfMarginPreset>("small");
+  const [fit, setFit] = useState<ImageFitMode>("contain");
+  const [quality, setQuality] = useState(1);
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [fileName, setFileName] = useState("images-combined");
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ bytes: Uint8Array; pageCount: number } | null>(null);
+  const [result, setResult] = useState<{
+    pages: { pageNumber: number; dataUrl: string; width: number; height: number }[];
+    totalPages: number;
+    download: Uint8Array;
+    pageCount: number;
+    protectedPdf: boolean;
+  } | null>(null);
+
+  // Any settings change makes the generated PDF stale.
+  useEffect(
+    () => setResult(null),
+    [pageSize, orientation, margin, fit, quality, usePassword, password],
+  );
+
+  const passwordError =
+    usePassword && password.length > 0 && password.length < 4
+      ? "Use at least 4 characters."
+      : usePassword && password2 && password !== password2
+        ? "Passwords don't match."
+        : null;
+  const passwordReady = !usePassword || (password.length >= 4 && password === password2);
 
   useEffect(() => {
     return () => {
@@ -114,7 +160,7 @@ function ImageToPdfPage() {
   }
 
   async function buildPdf() {
-    if (images.length === 0) return;
+    if (images.length === 0 || !passwordReady) return;
     setError(null);
     setResult(null);
     setBusy(true);
@@ -125,14 +171,43 @@ function ImageToPdfPage() {
 
       const prepared = [];
       for (const item of images) {
-        prepared.push(await convertImageFileForPdf(item.file));
+        prepared.push(await convertImageFileForPdf(item.file, quality));
       }
-      const res = await imagesToPdf(prepared, { pageSize, orientation, marginPt });
+      const res = await imagesToPdf(prepared, {
+        pageSize,
+        orientation,
+        marginPt: PDF_MARGIN_PRESETS[margin],
+        fit,
+      });
       if (!res.ok) {
         setError(res.error);
         return;
       }
-      setResult({ bytes: res.bytes, pageCount: res.pageCount });
+      setProgressText("Rendering preview...");
+      const { renderPdfThumbnails } = await import("@/lib/pdf-browser");
+      // pdf.js may take ownership of the buffer it is given, so pass a copy.
+      const preview = await renderPdfThumbnails(res.bytes.slice(), "images PDF", {
+        scale: 1,
+        maxPages: 30,
+      });
+      let download = res.bytes;
+      if (usePassword) {
+        setProgressText("Applying password...");
+        const { protectPdfBuffer } = await import("@/lib/calc/pdf-protect");
+        const locked = await protectPdfBuffer(res.bytes, { userPassword: password }, "images PDF");
+        if (!locked.ok) {
+          setError(locked.error);
+          return;
+        }
+        download = locked.bytes;
+      }
+      setResult({
+        pages: preview.thumbnails,
+        totalPages: preview.totalPages,
+        download,
+        pageCount: res.pageCount,
+        protectedPdf: usePassword,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate PDF from images.");
     } finally {
@@ -147,21 +222,29 @@ function ImageToPdfPage() {
     setResult(null);
     setError(null);
     setProgressText("");
+    setPassword("");
+    setPassword2("");
+    setUsePassword(false);
+    setFileName("images-combined");
   }
 
   return (
     <ToolShell
       category="PDF & Documents"
       title="Image to PDF"
-      intro="Combine JPG, PNG, and WebP photos into a clean A4, Letter, Legal, or image-sized PDF locally in your browser."
+      intro="Combine JPG, PNG, and WebP photos into one PDF in your browser. Reorder pages, choose page size, fit, margins and quality, add a password, and preview the PDF before you download it."
       onReset={resetAll}
       instructions={[
         "Drop or select one or more JPG, PNG, or WebP images.",
-        "Drag thumbnails or use Up/Down arrows to set page order, then choose page size and orientation.",
-        "Click Generate PDF to inspect the output size and download.",
+        "Drag thumbnails (or use the arrows) to set the page order, then choose page size, orientation, image fit, margins and quality.",
+        "Optionally set a password and a file name, then click Generate PDF.",
+        "Check the preview, then download. The button shows the file size.",
       ]}
       limitations={[
-        "WebP images are automatically decoded via browser Canvas to PNG before embedding in PDF.",
+        "WebP images are converted to PNG before embedding. At full quality, JPG and PNG are embedded unchanged.",
+        "Lower quality re-encodes images as JPEG and reduces very large photos, which shrinks the file a lot.",
+        "The preview shows the PDF without its password; the downloaded file asks for the password when opened.",
+        "Fill page crops the image edges to cover the page. Original size shrinks images that are larger than the page.",
       ]}
     >
       <div className="space-y-6">
@@ -180,19 +263,19 @@ function ImageToPdfPage() {
 
         {images.length > 0 && (
           <Panel title={`2. Page Order & Settings (${images.length} images)`}>
-            <div className="mb-5 grid gap-4 sm:grid-cols-3">
+            <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <Label htmlFor="i2p-size">Page Size</Label>
+                <Label htmlFor="i2p-size">Page size</Label>
                 <select
                   id="i2p-size"
                   value={pageSize}
                   onChange={(e) => setPageSize(e.target.value as typeof pageSize)}
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
                 >
-                  <option value="a4">A4 (210 x 297 mm)</option>
-                  <option value="letter">US Letter (8.5 x 11 in)</option>
-                  <option value="legal">Legal (8.5 x 14 in)</option>
-                  <option value="fit">Fit to Exact Image Size</option>
+                  <option value="a4">A4 (210 × 297 mm)</option>
+                  <option value="letter">Letter (8.5 × 11 in)</option>
+                  <option value="legal">Legal (8.5 × 14 in)</option>
+                  <option value="fit">Same as each image</option>
                 </select>
               </div>
               <div>
@@ -209,36 +292,140 @@ function ImageToPdfPage() {
                 </select>
               </div>
               <div>
+                <Label htmlFor="i2p-fit">Image fit</Label>
+                <select
+                  id="i2p-fit"
+                  disabled={pageSize === "fit"}
+                  value={fit}
+                  onChange={(e) => setFit(e.target.value as ImageFitMode)}
+                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  <option value="contain">Fit to page</option>
+                  <option value="cover">Fill page (crop edges)</option>
+                  <option value="original">Original size</option>
+                </select>
+              </div>
+              <div>
                 <Label htmlFor="i2p-margin">Margin</Label>
                 <select
                   id="i2p-margin"
                   disabled={pageSize === "fit"}
-                  value={marginPt}
-                  onChange={(e) => setMarginPt(Number(e.target.value))}
+                  value={margin}
+                  onChange={(e) => setMargin(e.target.value as PdfMarginPreset)}
                   className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
                 >
-                  <option value={0}>No margin (full bleed)</option>
-                  <option value={18}>Narrow (6 mm)</option>
-                  <option value={24}>Standard (8.5 mm)</option>
-                  <option value={42}>Wide (15 mm)</option>
+                  <option value="none">None</option>
+                  <option value="small">Small (6 mm)</option>
+                  <option value="medium">Medium (13 mm)</option>
+                  <option value="large">Large (25 mm)</option>
                 </select>
               </div>
             </div>
 
+            <div className="mb-5 grid gap-5 md:grid-cols-2">
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="i2p-quality">Compression</Label>
+                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                    {quality >= 1 ? "Original quality" : `${Math.round(quality * 100)}% quality`}
+                  </span>
+                </div>
+                <Slider
+                  id="i2p-quality"
+                  className="mt-3"
+                  min={0.3}
+                  max={1}
+                  step={0.05}
+                  value={[quality]}
+                  onValueChange={(v) => setQuality(v[0] ?? 1)}
+                  aria-label="Compression quality"
+                />
+                <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
+                  <span>Small file</span>
+                  <span>High quality</span>
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="i2p-name">File name</Label>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <Input
+                    id="i2p-name"
+                    value={fileName}
+                    onChange={(e) => setFileName(e.target.value)}
+                    placeholder="images-combined"
+                  />
+                  <span className="text-sm text-muted-foreground">.pdf</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-5 rounded-lg border border-border p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox
+                  checked={usePassword}
+                  onCheckedChange={(v) => setUsePassword(v === true)}
+                />
+                <Lock className="size-3.5" /> Protect the PDF with a password
+              </label>
+              {usePassword && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-label="Password"
+                  />
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Confirm password"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    aria-label="Confirm password"
+                  />
+                  {passwordError && (
+                    <p role="alert" className="text-xs text-destructive sm:col-span-2">
+                      {passwordError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <p className="mb-2 text-xs text-muted-foreground">
+              Drag to reorder pages. Page 1 is at the top.
+            </p>
             <ul className="space-y-2">
               {images.map((item, idx) => (
                 <li
                   key={item.id}
                   draggable
                   onDragStart={() => setDragIdx(idx)}
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverIdx(idx);
+                  }}
+                  onDragLeave={() => setDragOverIdx((cur) => (cur === idx ? null : cur))}
                   onDrop={() => {
                     if (dragIdx !== null) moveImage(dragIdx, idx);
                     setDragIdx(null);
+                    setDragOverIdx(null);
                   }}
-                  onDragEnd={() => setDragIdx(null)}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-secondary/30 p-2.5 text-sm"
+                  onDragEnd={() => {
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  className={`flex items-center gap-3 rounded-lg border p-2.5 text-sm transition-colors ${
+                    dragOverIdx === idx && dragIdx !== idx
+                      ? "border-primary bg-primary/10"
+                      : "border-border bg-secondary/30"
+                  } ${dragIdx === idx ? "opacity-50" : ""}`}
                 >
+                  <span className="w-5 shrink-0 text-center font-mono text-xs text-muted-foreground">
+                    {idx + 1}
+                  </span>
                   <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" />
                   <img
                     src={item.previewUrl}
@@ -291,7 +478,7 @@ function ImageToPdfPage() {
             </ul>
 
             <ActionFooterBar>
-              <Button type="button" disabled={busy} onClick={buildPdf}>
+              <Button type="button" disabled={busy || !passwordReady} onClick={buildPdf}>
                 <FileUp /> Generate PDF ({images.length} {images.length === 1 ? "page" : "pages"})
               </Button>
             </ActionFooterBar>
@@ -299,29 +486,70 @@ function ImageToPdfPage() {
         )}
 
         {result && (
-          <Panel title="3. Generated PDF">
+          <Panel title="3. Preview & download">
             <div className="mb-4 flex items-center gap-2 text-sm font-medium text-success">
               <CheckCircle2 className="size-4" />
-              <span>PDF created successfully.</span>
+              <span>PDF created{result.protectedPdf ? " and password-protected" : ""}.</span>
             </div>
             <ResultMetricStrip
               items={[
-                { label: "Total Pages", value: String(result.pageCount), accent: "brand" },
-                { label: "Output Size", value: formatFileBytes(result.bytes.byteLength), accent: "success" },
-                { label: "Page Format", value: pageSize.toUpperCase() },
+                { label: "Pages", value: String(result.pageCount), accent: "brand" },
+                {
+                  label: "File size",
+                  value: formatFileBytes(result.download.byteLength),
+                  accent: "success",
+                },
+                {
+                  label: "Page format",
+                  value:
+                    pageSize === "fit" ? "Image size" : `${pageSize.toUpperCase()} ${orientation}`,
+                },
               ]}
             />
+            <div
+              className="mt-4 max-h-[75vh] space-y-4 overflow-y-auto rounded-lg border border-border bg-muted p-4"
+              data-testid="pdf-preview"
+            >
+              {result.pages.map((pg) => (
+                <figure
+                  key={pg.pageNumber}
+                  className="mx-auto"
+                  style={{ maxWidth: Math.min(pg.width, 720) }}
+                >
+                  <img
+                    src={pg.dataUrl}
+                    alt={`Page ${pg.pageNumber}`}
+                    className="w-full border border-border bg-white shadow-sm"
+                    style={{ aspectRatio: `${pg.width} / ${pg.height}` }}
+                  />
+                  <figcaption className="mt-1 text-center text-xs text-muted-foreground">
+                    Page {pg.pageNumber} of {result.totalPages}
+                  </figcaption>
+                </figure>
+              ))}
+              {result.totalPages > result.pages.length && (
+                <p className="text-center text-xs text-muted-foreground">
+                  Preview shows the first {result.pages.length} pages.
+                </p>
+              )}
+            </div>
+            {result.protectedPdf && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                The preview is shown without the password. The downloaded file will ask for it.
+              </p>
+            )}
             <ActionFooterBar>
               <Button
                 type="button"
                 onClick={() =>
                   downloadBlob(
-                    new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                    "images-combined.pdf",
+                    new Blob([new Uint8Array(result.download)], { type: "application/pdf" }),
+                    sanitizePdfFileName(fileName),
                   )
                 }
               >
-                <Download /> Download PDF
+                <Download /> Download {sanitizePdfFileName(fileName)} (
+                {formatFileBytes(result.download.byteLength)})
               </Button>
             </ActionFooterBar>
           </Panel>

@@ -60,6 +60,9 @@ import {
   type WorkbookGrids,
 } from "@/lib/calc/finance-checker";
 import { buildStyledWorkbookBytes } from "@/lib/xlsx-styled";
+import { computeImagePlacement, imagesToPdf, PDF_MARGIN_PRESETS, sanitizePdfFileName } from "@/lib/calc/pdf-tools";
+import { pdfImageMaxSide } from "@/lib/calc/image-tools";
+import { PDFDocument } from "pdf-lib";
 import { buildSchedule3Sheets, reportingDates, classifyAsset, classifyLiability, convertToSchedule3, headTotal, sectionTotal } from "@/lib/calc/schedule3";
 
 const r = (id: string) => RATIOS.find((x) => x.id === id)!;
@@ -1167,5 +1170,37 @@ describe("Schedule III Converter", () => {
     expect(bs.some((row) => String(row[0]?.v).includes("Deferred tax liabilities (net)"))).toBe(true);
     expect(reportingDates("31/3/26")).toEqual({ current: "31 March 2026", previous: "31 March 2025" });
     expect(reportingDates("")).toBeNull();
+  });
+});
+
+describe("Image to PDF options", () => {
+  const box = { x: 10, y: 10, width: 200, height: 100 };
+
+  it("places images for fit, fill and original size", () => {
+    expect(computeImagePlacement(400, 400, box, "contain")).toMatchObject({ x: 60, y: 10, width: 100, height: 100 });
+    expect(computeImagePlacement(400, 400, box, "cover")).toMatchObject({ x: 10, y: -40, width: 200, height: 200 });
+    expect(computeImagePlacement(80, 40, box, "original")).toMatchObject({ width: 60, height: 30, scaledDown: false });
+    expect(computeImagePlacement(4000, 1000, box, "original")).toMatchObject({ width: 200, height: 50, scaledDown: true });
+  });
+
+  it("cleans file names and maps margins and quality", () => {
+    expect(sanitizePdfFileName("My scans/March?.pdf")).toBe("My scans-March.pdf");
+    expect(sanitizePdfFileName("   ")).toBe("images-combined.pdf");
+    expect(PDF_MARGIN_PRESETS).toEqual({ none: 0, small: 18, medium: 36, large: 72 });
+    expect(pdfImageMaxSide(1)).toBe(Number.POSITIVE_INFINITY);
+    expect(pdfImageMaxSide(0.3)).toBe(1000);
+    expect(pdfImageMaxSide(0.65)).toBeGreaterThan(pdfImageMaxSide(0.3));
+  });
+
+  it("builds Letter landscape pages in every fit mode", async () => {
+    // 1x1 white PNG
+    const bytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    for (const fit of ["contain", "cover", "original"] as const) {
+      const res = await imagesToPdf([{ name: "a.png", mime: "image/png", bytes }], { pageSize: "letter", orientation: "landscape", marginPt: 36, fit });
+      expect(res.ok).toBe(true);
+      if (!res.ok) continue;
+      const doc = await PDFDocument.load(res.bytes);
+      expect(doc.getPage(0).getSize()).toEqual({ width: 792, height: 612 });
+    }
   });
 });

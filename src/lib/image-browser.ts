@@ -32,7 +32,8 @@ export async function decodeBrowserImageFile(
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`Could not decode "${file.name}" as a supported browser image.`));
+      el.onerror = () =>
+        reject(new Error(`Could not decode "${file.name}" as a supported browser image.`));
       el.src = objectUrl;
     });
 
@@ -138,9 +139,22 @@ export async function processImageWithCanvas(
  * Prepares any browser-supported image (JPG/PNG/WebP/GIF/BMP) for pdf-lib embedding.
  * Preserves native JPEG/PNG bytes directly without re-compression when possible.
  */
-export async function convertImageFileForPdf(file: File): Promise<PdfReadyImageInput> {
+export async function convertImageFileForPdf(file: File, quality = 1): Promise<PdfReadyImageInput> {
   const decoded = await decodeBrowserImageFile(file);
   try {
+    if (quality < 1) {
+      // Smaller file: re-encode as JPEG and cap the longest side (see pdfImageMaxSide).
+      const { pdfImageMaxSide } = await import("./calc/image-tools");
+      const longest = Math.max(decoded.width, decoded.height);
+      const ratio = Math.min(1, pdfImageMaxSide(quality) / longest);
+      const out = await processImageWithCanvas(decoded, {
+        targetWidth: decoded.width * ratio,
+        targetHeight: decoded.height * ratio,
+        targetMime: "image/jpeg",
+        quality,
+      });
+      return { name: file.name, mime: "image/jpeg", bytes: out.bytes };
+    }
     if (decoded.inspection.format === "JPEG") {
       return { name: file.name, mime: "image/jpeg", bytes: decoded.originalBytes };
     }
