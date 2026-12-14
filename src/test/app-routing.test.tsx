@@ -103,7 +103,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
       "QR & Generators",
       "Professional & Accounting Tools",
     ]);
-    expect(TOOLS.length).toBe(65);
+    expect(TOOLS.length).toBe(67);
     expect(TOOLS.filter((t) => t.category === "Calculators").length).toBe(15);
     expect(TOOLS.filter((t) => t.category === "Text & Writing").length).toBe(12);
     expect(TOOLS.filter((t) => t.category === "QR & Generators").length).toBe(8);
@@ -127,6 +127,8 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(searchTools("password generator")[0]?.to).toBe("/tools/random-password-generator");
     expect(searchTools("barcode")[0]?.to).toBe("/tools/barcode-generator");
     expect(searchTools("remove repeated Excel entries")[0]?.to).toBe("/tools/excel-data-cleaner");
+    expect(searchTools("compare gstr1 and gstr3b")[0]?.to).toBe("/tools/gst-mismatch-checker");
+    expect(searchTools("269ss 269t checker")[0]?.to).toBe("/tools/cash-transaction-checker");
     expect(searchTools("compare two spreadsheets")[0]?.to).toBe("/tools/gstr2b-reconciliation");
     expect(searchTools("check gstin number")[0]?.to).toBe("/tools/gst-invoice-validator");
     expect(searchTools("check balance sheet tallies")[0]?.to).toBe("/tools/finance-checker");
@@ -154,6 +156,7 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(excel.tools.map((t) => t.to)).toContain("/tools/gstr2b-reconciliation");
     expect(excel.tools.map((t) => t.to)).toContain("/tools/excel-data-cleaner");
     expect(excel.tools.map((t) => t.to)).toContain("/tools/finance-checker");
+    expect(excel.tools.map((t) => t.to)).toContain("/tools/gst-mismatch-checker");
 
     const csv = suggestToolsForFileName("ledger-export.csv");
     expect(csv.fileKind).toBe("CSV");

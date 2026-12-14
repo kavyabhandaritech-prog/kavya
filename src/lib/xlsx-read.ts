@@ -36,3 +36,9 @@ export async function readWorkbookGrids(f: File): Promise<WorkbookGrids> {
   }
   return book;
 }
+
+export function checkExcelFile(f: File): string | null {
+  if (!/\.(xlsx|xlsm|xls)$/i.test(f.name)) return "Please choose an .xlsx, .xlsm or .xls file.";
+  if (f.size > 10 * 1024 * 1024) return "File is larger than 10 MB.";
+  return null;
+}

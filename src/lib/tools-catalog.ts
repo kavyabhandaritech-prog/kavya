@@ -133,6 +133,8 @@ export const CATEGORY_META: CategoryMeta[] = [
 ];
 
 export type ToolRoutePath =
+  | "/tools/gst-mismatch-checker"
+  | "/tools/cash-transaction-checker"
   | "/tools/pdf-merger"
   | "/tools/pdf-splitter"
   | "/tools/pdf-compressor"
@@ -860,6 +862,39 @@ export const TOOLS: ToolCatalogItem[] = [
       "convert balance sheet to schedule iii",
       "proprietor balance sheet to company format",
       "schedule 3 balance sheet format",
+    ],
+  },
+
+  {
+    to: "/tools/gst-mismatch-checker",
+    title: "GST Mismatch Checker",
+    shortLabel: "GST Mismatch Checker",
+    category: "Excel & Data",
+    icon: ListChecks,
+    desc: "Compare taxable value and output tax between GSTR-1 and GSTR-3B exports, flag differences above Rs 10 and download an Excel report.",
+    accepts: ["excel"],
+    keywords: ["gst", "gstr-1", "gstr1", "gstr-3b", "gstr3b", "mismatch", "output tax", "taxable value", "reconciliation", "igst", "cgst", "sgst"],
+    intentPhrases: [
+      "compare gstr1 and gstr3b",
+      "gstr-1 vs gstr-3b mismatch",
+      "check output tax difference",
+      "reconcile gstr1 with 3b",
+    ],
+  },
+  {
+    to: "/tools/cash-transaction-checker",
+    title: "Cash Transaction Checker (Sec 269SS/269T)",
+    shortLabel: "Cash 269SS/269T Checker",
+    category: "Excel & Data",
+    icon: ListChecks,
+    desc: "Flag cash receipts and payments of Rs 20,000 or more and cash loans in a Tally cash book, with a Form 3CD clause 31 report.",
+    accepts: ["excel"],
+    keywords: ["cash", "269ss", "269t", "40a(3)", "tally", "cash book", "form 3cd", "tax audit", "clause 31", "loan", "deposit"],
+    intentPhrases: [
+      "check cash transactions above 20000",
+      "269ss 269t checker",
+      "cash loans in tally cash book",
+      "form 3cd clause 31 cash report",
     ],
   },
 

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import * as gm from "@/lib/calc/gst-mismatch";
+import * as cash from "@/lib/calc/cash-transactions";
 import { dateToIsoLocal, parseIsoDate, parseNumber } from "@/lib/calc/numbers";
 import { computeRatio, EMPTY_INPUTS, RATIOS, SAMPLE_INPUTS, validateRatioInputs } from "@/lib/calc/ratios";
 import { computeInterest, daysOfDelay, defaultDueDate, getGstFyMeta, GST_RETURN_SCHEMES, periodsForFY, validateEntry } from "@/lib/calc/gst-interest";
@@ -1167,5 +1169,106 @@ describe("Schedule III Converter", () => {
     expect(bs.some((row) => String(row[0]?.v).includes("Deferred tax liabilities (net)"))).toBe(true);
     expect(reportingDates("31/3/26")).toEqual({ current: "31 March 2026", previous: "31 March 2025" });
     expect(reportingDates("")).toBeNull();
+  });
+});
+
+describe("GST Mismatch Checker", () => {
+  const g1 = [
+    {
+      name: "b2b",
+      grid: [
+        ["GSTIN", "Invoice", "Period", "Taxable Value", "Integrated Tax", "Central Tax", "State/UT Tax", "Cess"],
+        ["27AAA", "1", "Apr-24", 100000, 0, 9000, 9000, 0],
+        ["29BBB", "2", "Apr-24", 50000, 9000, 0, 0, 0],
+        ["27AAA", "3", "May-24", 20000, 0, 1800, 1800, 0],
+        ["Total", "", "", 170000, 9000, 10800, 10800, 0],
+      ],
+    },
+    {
+      name: "cdnr",
+      grid: [
+        ["Note", "Period", "Taxable Value", "IGST", "CGST", "SGST"],
+        ["CN1", "Apr-24", 10000, 0, 900, 900],
+      ],
+    },
+  ];
+  const g3 = [
+    {
+      name: "3B",
+      grid: [
+        ["Tax Period", "Nature of Supplies", "Total Taxable value", "Integrated Tax", "Central Tax", "State/UT Tax", "Cess"],
+        ["April 2024", "(a) Outward taxable supplies (other than zero rated)", 140000, 9000, 8100, 8100, 0],
+        ["April 2024", "(c) Nil rated, exempted", 5000, 0, 0, 0, 0],
+        ["May 2024", "(a) Outward taxable supplies (other than zero rated)", 20000, 0, 1780, 1800, 0],
+      ],
+    },
+  ];
+  it("normalises periods", () => {
+    const { normalizePeriod } = gm;
+    expect(normalizePeriod("Apr-24")).toBe("2024-04");
+    expect(normalizePeriod("April 2024")).toBe("2024-04");
+    expect(normalizePeriod("042024")).toBe("2024-04");
+    expect(normalizePeriod("2024-05-31")).toBe("2024-05");
+  });
+  it("compares month by month, subtracts credit notes, skips totals and nil-rated rows", () => {
+    const r = gm.compareReturns(g1, g3);
+    expect(r.periods).toEqual(["2024-04", "2024-05"]);
+    const apr = r.lines.filter((l) => l.period === "2024-04");
+    expect(apr.every((l) => !l.flagged)).toBe(true);
+    expect(apr.find((l) => l.head === "taxable")!.gstr1).toBe(140000);
+    const may = r.lines.filter((l) => l.period === "2024-05" && l.flagged);
+    expect(may.map((l) => l.head)).toEqual(["cgst", "tax"]);
+    expect(may[0]!.diff).toBe(20);
+    expect(r.flaggedCount).toBe(2);
+  });
+  it("does not flag a difference of exactly Rs 10", () => {
+    const r = gm.compareReturns(
+      [{ name: "s", grid: [["Taxable Value", "IGST"], [1000, 180]] }],
+      [{ name: "s", grid: [["Taxable Value", "IGST"], [990, 180]] }],
+    );
+    expect(r.flaggedCount).toBe(0);
+    expect(gm.buildMismatchSheets(r)[0]!.rows.length).toBeGreaterThan(5);
+  });
+});
+
+describe("Cash Transaction Checker (269SS/269T)", () => {
+  const book = [
+    {
+      name: "Cash Book",
+      grid: [
+        ["ABC Traders"],
+        ["Cash Book"],
+        ["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"],
+        ["2024-04-01", "Opening Balance", "", "", 50000, null],
+        ["2024-04-02", "To Sales A/c", "Receipt", "1", 25000, null],
+        [null, "being cash sales", null, null, null, null],
+        ["2024-04-03", "By Rent", "Payment", "2", null, 20000],
+        ["2024-04-04", "To Unsecured Loan - Ramesh", "Receipt", "3", 5000, null],
+        ["05-04-2024", "By Loan from Suresh repaid", "Payment", "4", null, 30000],
+        ["2024-04-06", "By HDFC Bank", "Contra", "5", null, 100000],
+        ["2024-04-07", "By Office Expenses", "Payment", "6", null, 19999],
+        [null, "Closing Balance", null, null, null, 0],
+      ],
+    },
+  ];
+  it("flags receipts/payments at or above the limit and cash loans, skips contra", () => {
+    const r = cash.checkCashBook(book);
+    expect(r.sheet).toBe("Cash Book");
+    expect(r.entries.length).toBe(6);
+    expect(r.skippedContra).toBe(1);
+    expect(r.flagged.map((e) => e.flags)).toEqual([
+      ["RECEIPT_ABOVE_LIMIT"],
+      ["PAYMENT_ABOVE_LIMIT"],
+      ["LOAN_TAKEN"],
+      ["LOAN_REPAID_GIVEN"],
+    ]);
+    expect(r.flagged[0]!.particulars).toBe("Sales A/c");
+    expect(r.flagged[3]!.date).toBe("2024-04-05");
+    const sheets = cash.buildCashReportSheets(r);
+    expect(sheets.map((s) => s.name)).toEqual(["Flagged Entries", "Summary"]);
+  });
+  it("warns when no cash book columns are found", () => {
+    const r = cash.checkCashBook([{ name: "x", grid: [["a", "b"]] }]);
+    expect(r.warnings.length).toBe(1);
   });
 });

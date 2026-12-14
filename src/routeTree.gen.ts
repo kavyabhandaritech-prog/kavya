@@ -10,23 +10,183 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DisclaimerRouteImport } from './routes/disclaimer'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ToolsIndexRouteImport } from './routes/tools/index'
+import { Route as ToolsAgeCalculatorRouteImport } from './routes/tools/age-calculator'
+import { Route as ToolsBankStatementPdfToExcelRouteImport } from './routes/tools/bank-statement-pdf-to-excel'
+import { Route as ToolsBarcodeGeneratorRouteImport } from './routes/tools/barcode-generator'
+import { Route as ToolsBase64EncoderDecoderRouteImport } from './routes/tools/base64-encoder-decoder'
+import { Route as ToolsCashTransactionCheckerRouteImport } from './routes/tools/cash-transaction-checker'
+import { Route as ToolsCharacterCounterRouteImport } from './routes/tools/character-counter'
+import { Route as ToolsDateDifferenceCalculatorRouteImport } from './routes/tools/date-difference-calculator'
+import { Route as ToolsDiscountCalculatorRouteImport } from './routes/tools/discount-calculator'
+import { Route as ToolsElectricityConsumptionCalculatorRouteImport } from './routes/tools/electricity-consumption-calculator'
+import { Route as ToolsEmailQrGeneratorRouteImport } from './routes/tools/email-qr-generator'
+import { Route as ToolsEmiCalculatorRouteImport } from './routes/tools/emi-calculator'
 import { Route as ToolsExcelDataCleanerRouteImport } from './routes/tools/excel-data-cleaner'
+import { Route as ToolsFinanceCheckerRouteImport } from './routes/tools/finance-checker'
 import { Route as ToolsFinancialRatioCalculatorRouteImport } from './routes/tools/financial-ratio-calculator'
+import { Route as ToolsFindAndReplaceRouteImport } from './routes/tools/find-and-replace'
+import { Route as ToolsFixedDepositCalculatorRouteImport } from './routes/tools/fixed-deposit-calculator'
+import { Route as ToolsFuelCostCalculatorRouteImport } from './routes/tools/fuel-cost-calculator'
+import { Route as ToolsGstCalculatorRouteImport } from './routes/tools/gst-calculator'
 import { Route as ToolsGstInterestCalculatorRouteImport } from './routes/tools/gst-interest-calculator'
 import { Route as ToolsGstInvoiceValidatorRouteImport } from './routes/tools/gst-invoice-validator'
+import { Route as ToolsGstMismatchCheckerRouteImport } from './routes/tools/gst-mismatch-checker'
 import { Route as ToolsGstr2bReconciliationRouteImport } from './routes/tools/gstr2b-reconciliation'
+import { Route as ToolsImageCompressorRouteImport } from './routes/tools/image-compressor'
+import { Route as ToolsImageCropperRouteImport } from './routes/tools/image-cropper'
+import { Route as ToolsImageFormatConverterRouteImport } from './routes/tools/image-format-converter'
+import { Route as ToolsImageInspectorRouteImport } from './routes/tools/image-inspector'
+import { Route as ToolsImageResizerRouteImport } from './routes/tools/image-resizer'
+import { Route as ToolsImageToPdfRouteImport } from './routes/tools/image-to-pdf'
 import { Route as ToolsIncomeTaxCalculatorRouteImport } from './routes/tools/income-tax-calculator'
+import { Route as ToolsLoanAmortizationCalculatorRouteImport } from './routes/tools/loan-amortization-calculator'
+import { Route as ToolsPassportPhotoSheetRouteImport } from './routes/tools/passport-photo-sheet'
+import { Route as ToolsPdfCompressorRouteImport } from './routes/tools/pdf-compressor'
+import { Route as ToolsPdfMergeSplitCompressRouteImport } from './routes/tools/pdf-merge-split-compress'
+import { Route as ToolsPdfMergerRouteImport } from './routes/tools/pdf-merger'
+import { Route as ToolsPdfPageManagerRouteImport } from './routes/tools/pdf-page-manager'
+import { Route as ToolsPdfPageNumberingRouteImport } from './routes/tools/pdf-page-numbering'
+import { Route as ToolsPdfProtectionRouteImport } from './routes/tools/pdf-protection'
+import { Route as ToolsPdfSplitterRouteImport } from './routes/tools/pdf-splitter'
+import { Route as ToolsPdfTextExtractorRouteImport } from './routes/tools/pdf-text-extractor'
+import { Route as ToolsPdfToImageRouteImport } from './routes/tools/pdf-to-image'
+import { Route as ToolsPdfToWordRouteImport } from './routes/tools/pdf-to-word'
+import { Route as ToolsPdfWatermarkRouteImport } from './routes/tools/pdf-watermark'
+import { Route as ToolsPercentageCalculatorRouteImport } from './routes/tools/percentage-calculator'
+import { Route as ToolsPhoneQrGeneratorRouteImport } from './routes/tools/phone-qr-generator'
+import { Route as ToolsRandomPasswordGeneratorRouteImport } from './routes/tools/random-password-generator'
+import { Route as ToolsRecurringDepositCalculatorRouteImport } from './routes/tools/recurring-deposit-calculator'
+import { Route as ToolsRemoveDuplicateLinesRouteImport } from './routes/tools/remove-duplicate-lines'
+import { Route as ToolsRemoveExtraSpacesRouteImport } from './routes/tools/remove-extra-spaces'
+import { Route as ToolsSalaryInHandEstimatorRouteImport } from './routes/tools/salary-in-hand-estimator'
+import { Route as ToolsScheduleIiiConverterRouteImport } from './routes/tools/schedule-iii-converter'
+import { Route as ToolsSentenceCounterRouteImport } from './routes/tools/sentence-counter'
+import { Route as ToolsSipCalculatorRouteImport } from './routes/tools/sip-calculator'
 import { Route as ToolsTdsInterestLateFeeRouteImport } from './routes/tools/tds-interest-late-fee'
+import { Route as ToolsTextCaseConverterRouteImport } from './routes/tools/text-case-converter'
+import { Route as ToolsTextComparisonRouteImport } from './routes/tools/text-comparison'
+import { Route as ToolsTextQrGeneratorRouteImport } from './routes/tools/text-qr-generator'
+import { Route as ToolsTextReverserRouteImport } from './routes/tools/text-reverser'
+import { Route as ToolsTextSorterRouteImport } from './routes/tools/text-sorter'
+import { Route as ToolsTimeDurationCalculatorRouteImport } from './routes/tools/time-duration-calculator'
 import { Route as ToolsTrialBalanceLedgerScrutinyRouteImport } from './routes/tools/trial-balance-ledger-scrutiny'
+import { Route as ToolsUnitConverterRouteImport } from './routes/tools/unit-converter'
+import { Route as ToolsUpiQrGeneratorRouteImport } from './routes/tools/upi-qr-generator'
+import { Route as ToolsUrlEncoderDecoderRouteImport } from './routes/tools/url-encoder-decoder'
+import { Route as ToolsWebsiteQrGeneratorRouteImport } from './routes/tools/website-qr-generator'
+import { Route as ToolsWifiQrGeneratorRouteImport } from './routes/tools/wifi-qr-generator'
+import { Route as ToolsWordCounterRouteImport } from './routes/tools/word-counter'
+import { Route as ToolsWordToPdfRouteImport } from './routes/tools/word-to-pdf'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisclaimerRoute = DisclaimerRouteImport.update({
+  id: '/disclaimer',
+  path: '/disclaimer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsIndexRoute = ToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsAgeCalculatorRoute = ToolsAgeCalculatorRouteImport.update({
+  id: '/tools/age-calculator',
+  path: '/tools/age-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsBankStatementPdfToExcelRoute =
+  ToolsBankStatementPdfToExcelRouteImport.update({
+    id: '/tools/bank-statement-pdf-to-excel',
+    path: '/tools/bank-statement-pdf-to-excel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsBarcodeGeneratorRoute = ToolsBarcodeGeneratorRouteImport.update({
+  id: '/tools/barcode-generator',
+  path: '/tools/barcode-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsBase64EncoderDecoderRoute =
+  ToolsBase64EncoderDecoderRouteImport.update({
+    id: '/tools/base64-encoder-decoder',
+    path: '/tools/base64-encoder-decoder',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsCashTransactionCheckerRoute =
+  ToolsCashTransactionCheckerRouteImport.update({
+    id: '/tools/cash-transaction-checker',
+    path: '/tools/cash-transaction-checker',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsCharacterCounterRoute = ToolsCharacterCounterRouteImport.update({
+  id: '/tools/character-counter',
+  path: '/tools/character-counter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsDateDifferenceCalculatorRoute =
+  ToolsDateDifferenceCalculatorRouteImport.update({
+    id: '/tools/date-difference-calculator',
+    path: '/tools/date-difference-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsDiscountCalculatorRoute = ToolsDiscountCalculatorRouteImport.update({
+  id: '/tools/discount-calculator',
+  path: '/tools/discount-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsElectricityConsumptionCalculatorRoute =
+  ToolsElectricityConsumptionCalculatorRouteImport.update({
+    id: '/tools/electricity-consumption-calculator',
+    path: '/tools/electricity-consumption-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsEmailQrGeneratorRoute = ToolsEmailQrGeneratorRouteImport.update({
+  id: '/tools/email-qr-generator',
+  path: '/tools/email-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsEmiCalculatorRoute = ToolsEmiCalculatorRouteImport.update({
+  id: '/tools/emi-calculator',
+  path: '/tools/emi-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsExcelDataCleanerRoute = ToolsExcelDataCleanerRouteImport.update({
   id: '/tools/excel-data-cleaner',
   path: '/tools/excel-data-cleaner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsFinanceCheckerRoute = ToolsFinanceCheckerRouteImport.update({
+  id: '/tools/finance-checker',
+  path: '/tools/finance-checker',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsFinancialRatioCalculatorRoute =
@@ -35,6 +195,27 @@ const ToolsFinancialRatioCalculatorRoute =
     path: '/tools/financial-ratio-calculator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsFindAndReplaceRoute = ToolsFindAndReplaceRouteImport.update({
+  id: '/tools/find-and-replace',
+  path: '/tools/find-and-replace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsFixedDepositCalculatorRoute =
+  ToolsFixedDepositCalculatorRouteImport.update({
+    id: '/tools/fixed-deposit-calculator',
+    path: '/tools/fixed-deposit-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsFuelCostCalculatorRoute = ToolsFuelCostCalculatorRouteImport.update({
+  id: '/tools/fuel-cost-calculator',
+  path: '/tools/fuel-cost-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsGstCalculatorRoute = ToolsGstCalculatorRouteImport.update({
+  id: '/tools/gst-calculator',
+  path: '/tools/gst-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsGstInterestCalculatorRoute =
   ToolsGstInterestCalculatorRouteImport.update({
     id: '/tools/gst-interest-calculator',
@@ -47,110 +228,790 @@ const ToolsGstInvoiceValidatorRoute =
     path: '/tools/gst-invoice-validator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsGstMismatchCheckerRoute = ToolsGstMismatchCheckerRouteImport.update({
+  id: '/tools/gst-mismatch-checker',
+  path: '/tools/gst-mismatch-checker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsGstr2bReconciliationRoute =
   ToolsGstr2bReconciliationRouteImport.update({
     id: '/tools/gstr2b-reconciliation',
     path: '/tools/gstr2b-reconciliation',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsImageCompressorRoute = ToolsImageCompressorRouteImport.update({
+  id: '/tools/image-compressor',
+  path: '/tools/image-compressor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsImageCropperRoute = ToolsImageCropperRouteImport.update({
+  id: '/tools/image-cropper',
+  path: '/tools/image-cropper',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsImageFormatConverterRoute =
+  ToolsImageFormatConverterRouteImport.update({
+    id: '/tools/image-format-converter',
+    path: '/tools/image-format-converter',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsImageInspectorRoute = ToolsImageInspectorRouteImport.update({
+  id: '/tools/image-inspector',
+  path: '/tools/image-inspector',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsImageResizerRoute = ToolsImageResizerRouteImport.update({
+  id: '/tools/image-resizer',
+  path: '/tools/image-resizer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsImageToPdfRoute = ToolsImageToPdfRouteImport.update({
+  id: '/tools/image-to-pdf',
+  path: '/tools/image-to-pdf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsIncomeTaxCalculatorRoute =
   ToolsIncomeTaxCalculatorRouteImport.update({
     id: '/tools/income-tax-calculator',
     path: '/tools/income-tax-calculator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsLoanAmortizationCalculatorRoute =
+  ToolsLoanAmortizationCalculatorRouteImport.update({
+    id: '/tools/loan-amortization-calculator',
+    path: '/tools/loan-amortization-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsPassportPhotoSheetRoute = ToolsPassportPhotoSheetRouteImport.update({
+  id: '/tools/passport-photo-sheet',
+  path: '/tools/passport-photo-sheet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfCompressorRoute = ToolsPdfCompressorRouteImport.update({
+  id: '/tools/pdf-compressor',
+  path: '/tools/pdf-compressor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfMergeSplitCompressRoute =
+  ToolsPdfMergeSplitCompressRouteImport.update({
+    id: '/tools/pdf-merge-split-compress',
+    path: '/tools/pdf-merge-split-compress',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsPdfMergerRoute = ToolsPdfMergerRouteImport.update({
+  id: '/tools/pdf-merger',
+  path: '/tools/pdf-merger',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfPageManagerRoute = ToolsPdfPageManagerRouteImport.update({
+  id: '/tools/pdf-page-manager',
+  path: '/tools/pdf-page-manager',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfPageNumberingRoute = ToolsPdfPageNumberingRouteImport.update({
+  id: '/tools/pdf-page-numbering',
+  path: '/tools/pdf-page-numbering',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfProtectionRoute = ToolsPdfProtectionRouteImport.update({
+  id: '/tools/pdf-protection',
+  path: '/tools/pdf-protection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfSplitterRoute = ToolsPdfSplitterRouteImport.update({
+  id: '/tools/pdf-splitter',
+  path: '/tools/pdf-splitter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfTextExtractorRoute = ToolsPdfTextExtractorRouteImport.update({
+  id: '/tools/pdf-text-extractor',
+  path: '/tools/pdf-text-extractor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfToImageRoute = ToolsPdfToImageRouteImport.update({
+  id: '/tools/pdf-to-image',
+  path: '/tools/pdf-to-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfToWordRoute = ToolsPdfToWordRouteImport.update({
+  id: '/tools/pdf-to-word',
+  path: '/tools/pdf-to-word',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfWatermarkRoute = ToolsPdfWatermarkRouteImport.update({
+  id: '/tools/pdf-watermark',
+  path: '/tools/pdf-watermark',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPercentageCalculatorRoute =
+  ToolsPercentageCalculatorRouteImport.update({
+    id: '/tools/percentage-calculator',
+    path: '/tools/percentage-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsPhoneQrGeneratorRoute = ToolsPhoneQrGeneratorRouteImport.update({
+  id: '/tools/phone-qr-generator',
+  path: '/tools/phone-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsRandomPasswordGeneratorRoute =
+  ToolsRandomPasswordGeneratorRouteImport.update({
+    id: '/tools/random-password-generator',
+    path: '/tools/random-password-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsRecurringDepositCalculatorRoute =
+  ToolsRecurringDepositCalculatorRouteImport.update({
+    id: '/tools/recurring-deposit-calculator',
+    path: '/tools/recurring-deposit-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsRemoveDuplicateLinesRoute =
+  ToolsRemoveDuplicateLinesRouteImport.update({
+    id: '/tools/remove-duplicate-lines',
+    path: '/tools/remove-duplicate-lines',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsRemoveExtraSpacesRoute = ToolsRemoveExtraSpacesRouteImport.update({
+  id: '/tools/remove-extra-spaces',
+  path: '/tools/remove-extra-spaces',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsSalaryInHandEstimatorRoute =
+  ToolsSalaryInHandEstimatorRouteImport.update({
+    id: '/tools/salary-in-hand-estimator',
+    path: '/tools/salary-in-hand-estimator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsScheduleIiiConverterRoute =
+  ToolsScheduleIiiConverterRouteImport.update({
+    id: '/tools/schedule-iii-converter',
+    path: '/tools/schedule-iii-converter',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsSentenceCounterRoute = ToolsSentenceCounterRouteImport.update({
+  id: '/tools/sentence-counter',
+  path: '/tools/sentence-counter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsSipCalculatorRoute = ToolsSipCalculatorRouteImport.update({
+  id: '/tools/sip-calculator',
+  path: '/tools/sip-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsTdsInterestLateFeeRoute = ToolsTdsInterestLateFeeRouteImport.update({
   id: '/tools/tds-interest-late-fee',
   path: '/tools/tds-interest-late-fee',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsTextCaseConverterRoute = ToolsTextCaseConverterRouteImport.update({
+  id: '/tools/text-case-converter',
+  path: '/tools/text-case-converter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTextComparisonRoute = ToolsTextComparisonRouteImport.update({
+  id: '/tools/text-comparison',
+  path: '/tools/text-comparison',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTextQrGeneratorRoute = ToolsTextQrGeneratorRouteImport.update({
+  id: '/tools/text-qr-generator',
+  path: '/tools/text-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTextReverserRoute = ToolsTextReverserRouteImport.update({
+  id: '/tools/text-reverser',
+  path: '/tools/text-reverser',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTextSorterRoute = ToolsTextSorterRouteImport.update({
+  id: '/tools/text-sorter',
+  path: '/tools/text-sorter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTimeDurationCalculatorRoute =
+  ToolsTimeDurationCalculatorRouteImport.update({
+    id: '/tools/time-duration-calculator',
+    path: '/tools/time-duration-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsTrialBalanceLedgerScrutinyRoute =
   ToolsTrialBalanceLedgerScrutinyRouteImport.update({
     id: '/tools/trial-balance-ledger-scrutiny',
     path: '/tools/trial-balance-ledger-scrutiny',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsUnitConverterRoute = ToolsUnitConverterRouteImport.update({
+  id: '/tools/unit-converter',
+  path: '/tools/unit-converter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsUpiQrGeneratorRoute = ToolsUpiQrGeneratorRouteImport.update({
+  id: '/tools/upi-qr-generator',
+  path: '/tools/upi-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsUrlEncoderDecoderRoute = ToolsUrlEncoderDecoderRouteImport.update({
+  id: '/tools/url-encoder-decoder',
+  path: '/tools/url-encoder-decoder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsWebsiteQrGeneratorRoute = ToolsWebsiteQrGeneratorRouteImport.update({
+  id: '/tools/website-qr-generator',
+  path: '/tools/website-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsWifiQrGeneratorRoute = ToolsWifiQrGeneratorRouteImport.update({
+  id: '/tools/wifi-qr-generator',
+  path: '/tools/wifi-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsWordCounterRoute = ToolsWordCounterRouteImport.update({
+  id: '/tools/word-counter',
+  path: '/tools/word-counter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsWordToPdfRoute = ToolsWordToPdfRouteImport.update({
+  id: '/tools/word-to-pdf',
+  path: '/tools/word-to-pdf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
+  '/disclaimer': typeof DisclaimerRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
+  '/tools/age-calculator': typeof ToolsAgeCalculatorRoute
+  '/tools/bank-statement-pdf-to-excel': typeof ToolsBankStatementPdfToExcelRoute
+  '/tools/barcode-generator': typeof ToolsBarcodeGeneratorRoute
+  '/tools/base64-encoder-decoder': typeof ToolsBase64EncoderDecoderRoute
+  '/tools/cash-transaction-checker': typeof ToolsCashTransactionCheckerRoute
+  '/tools/character-counter': typeof ToolsCharacterCounterRoute
+  '/tools/date-difference-calculator': typeof ToolsDateDifferenceCalculatorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/electricity-consumption-calculator': typeof ToolsElectricityConsumptionCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/excel-data-cleaner': typeof ToolsExcelDataCleanerRoute
+  '/tools/finance-checker': typeof ToolsFinanceCheckerRoute
   '/tools/financial-ratio-calculator': typeof ToolsFinancialRatioCalculatorRoute
+  '/tools/find-and-replace': typeof ToolsFindAndReplaceRoute
+  '/tools/fixed-deposit-calculator': typeof ToolsFixedDepositCalculatorRoute
+  '/tools/fuel-cost-calculator': typeof ToolsFuelCostCalculatorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
   '/tools/gst-interest-calculator': typeof ToolsGstInterestCalculatorRoute
   '/tools/gst-invoice-validator': typeof ToolsGstInvoiceValidatorRoute
+  '/tools/gst-mismatch-checker': typeof ToolsGstMismatchCheckerRoute
   '/tools/gstr2b-reconciliation': typeof ToolsGstr2bReconciliationRoute
+  '/tools/image-compressor': typeof ToolsImageCompressorRoute
+  '/tools/image-cropper': typeof ToolsImageCropperRoute
+  '/tools/image-format-converter': typeof ToolsImageFormatConverterRoute
+  '/tools/image-inspector': typeof ToolsImageInspectorRoute
+  '/tools/image-resizer': typeof ToolsImageResizerRoute
+  '/tools/image-to-pdf': typeof ToolsImageToPdfRoute
   '/tools/income-tax-calculator': typeof ToolsIncomeTaxCalculatorRoute
+  '/tools/loan-amortization-calculator': typeof ToolsLoanAmortizationCalculatorRoute
+  '/tools/passport-photo-sheet': typeof ToolsPassportPhotoSheetRoute
+  '/tools/pdf-compressor': typeof ToolsPdfCompressorRoute
+  '/tools/pdf-merge-split-compress': typeof ToolsPdfMergeSplitCompressRoute
+  '/tools/pdf-merger': typeof ToolsPdfMergerRoute
+  '/tools/pdf-page-manager': typeof ToolsPdfPageManagerRoute
+  '/tools/pdf-page-numbering': typeof ToolsPdfPageNumberingRoute
+  '/tools/pdf-protection': typeof ToolsPdfProtectionRoute
+  '/tools/pdf-splitter': typeof ToolsPdfSplitterRoute
+  '/tools/pdf-text-extractor': typeof ToolsPdfTextExtractorRoute
+  '/tools/pdf-to-image': typeof ToolsPdfToImageRoute
+  '/tools/pdf-to-word': typeof ToolsPdfToWordRoute
+  '/tools/pdf-watermark': typeof ToolsPdfWatermarkRoute
+  '/tools/percentage-calculator': typeof ToolsPercentageCalculatorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/random-password-generator': typeof ToolsRandomPasswordGeneratorRoute
+  '/tools/recurring-deposit-calculator': typeof ToolsRecurringDepositCalculatorRoute
+  '/tools/remove-duplicate-lines': typeof ToolsRemoveDuplicateLinesRoute
+  '/tools/remove-extra-spaces': typeof ToolsRemoveExtraSpacesRoute
+  '/tools/salary-in-hand-estimator': typeof ToolsSalaryInHandEstimatorRoute
+  '/tools/schedule-iii-converter': typeof ToolsScheduleIiiConverterRoute
+  '/tools/sentence-counter': typeof ToolsSentenceCounterRoute
+  '/tools/sip-calculator': typeof ToolsSipCalculatorRoute
   '/tools/tds-interest-late-fee': typeof ToolsTdsInterestLateFeeRoute
+  '/tools/text-case-converter': typeof ToolsTextCaseConverterRoute
+  '/tools/text-comparison': typeof ToolsTextComparisonRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/text-reverser': typeof ToolsTextReverserRoute
+  '/tools/text-sorter': typeof ToolsTextSorterRoute
+  '/tools/time-duration-calculator': typeof ToolsTimeDurationCalculatorRoute
   '/tools/trial-balance-ledger-scrutiny': typeof ToolsTrialBalanceLedgerScrutinyRoute
+  '/tools/unit-converter': typeof ToolsUnitConverterRoute
+  '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
+  '/tools/url-encoder-decoder': typeof ToolsUrlEncoderDecoderRoute
+  '/tools/website-qr-generator': typeof ToolsWebsiteQrGeneratorRoute
+  '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/word-counter': typeof ToolsWordCounterRoute
+  '/tools/word-to-pdf': typeof ToolsWordToPdfRoute
+  '/tools/': typeof ToolsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
+  '/disclaimer': typeof DisclaimerRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
+  '/tools/age-calculator': typeof ToolsAgeCalculatorRoute
+  '/tools/bank-statement-pdf-to-excel': typeof ToolsBankStatementPdfToExcelRoute
+  '/tools/barcode-generator': typeof ToolsBarcodeGeneratorRoute
+  '/tools/base64-encoder-decoder': typeof ToolsBase64EncoderDecoderRoute
+  '/tools/cash-transaction-checker': typeof ToolsCashTransactionCheckerRoute
+  '/tools/character-counter': typeof ToolsCharacterCounterRoute
+  '/tools/date-difference-calculator': typeof ToolsDateDifferenceCalculatorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/electricity-consumption-calculator': typeof ToolsElectricityConsumptionCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/excel-data-cleaner': typeof ToolsExcelDataCleanerRoute
+  '/tools/finance-checker': typeof ToolsFinanceCheckerRoute
   '/tools/financial-ratio-calculator': typeof ToolsFinancialRatioCalculatorRoute
+  '/tools/find-and-replace': typeof ToolsFindAndReplaceRoute
+  '/tools/fixed-deposit-calculator': typeof ToolsFixedDepositCalculatorRoute
+  '/tools/fuel-cost-calculator': typeof ToolsFuelCostCalculatorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
   '/tools/gst-interest-calculator': typeof ToolsGstInterestCalculatorRoute
   '/tools/gst-invoice-validator': typeof ToolsGstInvoiceValidatorRoute
+  '/tools/gst-mismatch-checker': typeof ToolsGstMismatchCheckerRoute
   '/tools/gstr2b-reconciliation': typeof ToolsGstr2bReconciliationRoute
+  '/tools/image-compressor': typeof ToolsImageCompressorRoute
+  '/tools/image-cropper': typeof ToolsImageCropperRoute
+  '/tools/image-format-converter': typeof ToolsImageFormatConverterRoute
+  '/tools/image-inspector': typeof ToolsImageInspectorRoute
+  '/tools/image-resizer': typeof ToolsImageResizerRoute
+  '/tools/image-to-pdf': typeof ToolsImageToPdfRoute
   '/tools/income-tax-calculator': typeof ToolsIncomeTaxCalculatorRoute
+  '/tools/loan-amortization-calculator': typeof ToolsLoanAmortizationCalculatorRoute
+  '/tools/passport-photo-sheet': typeof ToolsPassportPhotoSheetRoute
+  '/tools/pdf-compressor': typeof ToolsPdfCompressorRoute
+  '/tools/pdf-merge-split-compress': typeof ToolsPdfMergeSplitCompressRoute
+  '/tools/pdf-merger': typeof ToolsPdfMergerRoute
+  '/tools/pdf-page-manager': typeof ToolsPdfPageManagerRoute
+  '/tools/pdf-page-numbering': typeof ToolsPdfPageNumberingRoute
+  '/tools/pdf-protection': typeof ToolsPdfProtectionRoute
+  '/tools/pdf-splitter': typeof ToolsPdfSplitterRoute
+  '/tools/pdf-text-extractor': typeof ToolsPdfTextExtractorRoute
+  '/tools/pdf-to-image': typeof ToolsPdfToImageRoute
+  '/tools/pdf-to-word': typeof ToolsPdfToWordRoute
+  '/tools/pdf-watermark': typeof ToolsPdfWatermarkRoute
+  '/tools/percentage-calculator': typeof ToolsPercentageCalculatorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/random-password-generator': typeof ToolsRandomPasswordGeneratorRoute
+  '/tools/recurring-deposit-calculator': typeof ToolsRecurringDepositCalculatorRoute
+  '/tools/remove-duplicate-lines': typeof ToolsRemoveDuplicateLinesRoute
+  '/tools/remove-extra-spaces': typeof ToolsRemoveExtraSpacesRoute
+  '/tools/salary-in-hand-estimator': typeof ToolsSalaryInHandEstimatorRoute
+  '/tools/schedule-iii-converter': typeof ToolsScheduleIiiConverterRoute
+  '/tools/sentence-counter': typeof ToolsSentenceCounterRoute
+  '/tools/sip-calculator': typeof ToolsSipCalculatorRoute
   '/tools/tds-interest-late-fee': typeof ToolsTdsInterestLateFeeRoute
+  '/tools/text-case-converter': typeof ToolsTextCaseConverterRoute
+  '/tools/text-comparison': typeof ToolsTextComparisonRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/text-reverser': typeof ToolsTextReverserRoute
+  '/tools/text-sorter': typeof ToolsTextSorterRoute
+  '/tools/time-duration-calculator': typeof ToolsTimeDurationCalculatorRoute
   '/tools/trial-balance-ledger-scrutiny': typeof ToolsTrialBalanceLedgerScrutinyRoute
+  '/tools/unit-converter': typeof ToolsUnitConverterRoute
+  '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
+  '/tools/url-encoder-decoder': typeof ToolsUrlEncoderDecoderRoute
+  '/tools/website-qr-generator': typeof ToolsWebsiteQrGeneratorRoute
+  '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/word-counter': typeof ToolsWordCounterRoute
+  '/tools/word-to-pdf': typeof ToolsWordToPdfRoute
+  '/tools': typeof ToolsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
+  '/disclaimer': typeof DisclaimerRoute
+  '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
+  '/tools/age-calculator': typeof ToolsAgeCalculatorRoute
+  '/tools/bank-statement-pdf-to-excel': typeof ToolsBankStatementPdfToExcelRoute
+  '/tools/barcode-generator': typeof ToolsBarcodeGeneratorRoute
+  '/tools/base64-encoder-decoder': typeof ToolsBase64EncoderDecoderRoute
+  '/tools/cash-transaction-checker': typeof ToolsCashTransactionCheckerRoute
+  '/tools/character-counter': typeof ToolsCharacterCounterRoute
+  '/tools/date-difference-calculator': typeof ToolsDateDifferenceCalculatorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/electricity-consumption-calculator': typeof ToolsElectricityConsumptionCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/excel-data-cleaner': typeof ToolsExcelDataCleanerRoute
+  '/tools/finance-checker': typeof ToolsFinanceCheckerRoute
   '/tools/financial-ratio-calculator': typeof ToolsFinancialRatioCalculatorRoute
+  '/tools/find-and-replace': typeof ToolsFindAndReplaceRoute
+  '/tools/fixed-deposit-calculator': typeof ToolsFixedDepositCalculatorRoute
+  '/tools/fuel-cost-calculator': typeof ToolsFuelCostCalculatorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
   '/tools/gst-interest-calculator': typeof ToolsGstInterestCalculatorRoute
   '/tools/gst-invoice-validator': typeof ToolsGstInvoiceValidatorRoute
+  '/tools/gst-mismatch-checker': typeof ToolsGstMismatchCheckerRoute
   '/tools/gstr2b-reconciliation': typeof ToolsGstr2bReconciliationRoute
+  '/tools/image-compressor': typeof ToolsImageCompressorRoute
+  '/tools/image-cropper': typeof ToolsImageCropperRoute
+  '/tools/image-format-converter': typeof ToolsImageFormatConverterRoute
+  '/tools/image-inspector': typeof ToolsImageInspectorRoute
+  '/tools/image-resizer': typeof ToolsImageResizerRoute
+  '/tools/image-to-pdf': typeof ToolsImageToPdfRoute
   '/tools/income-tax-calculator': typeof ToolsIncomeTaxCalculatorRoute
+  '/tools/loan-amortization-calculator': typeof ToolsLoanAmortizationCalculatorRoute
+  '/tools/passport-photo-sheet': typeof ToolsPassportPhotoSheetRoute
+  '/tools/pdf-compressor': typeof ToolsPdfCompressorRoute
+  '/tools/pdf-merge-split-compress': typeof ToolsPdfMergeSplitCompressRoute
+  '/tools/pdf-merger': typeof ToolsPdfMergerRoute
+  '/tools/pdf-page-manager': typeof ToolsPdfPageManagerRoute
+  '/tools/pdf-page-numbering': typeof ToolsPdfPageNumberingRoute
+  '/tools/pdf-protection': typeof ToolsPdfProtectionRoute
+  '/tools/pdf-splitter': typeof ToolsPdfSplitterRoute
+  '/tools/pdf-text-extractor': typeof ToolsPdfTextExtractorRoute
+  '/tools/pdf-to-image': typeof ToolsPdfToImageRoute
+  '/tools/pdf-to-word': typeof ToolsPdfToWordRoute
+  '/tools/pdf-watermark': typeof ToolsPdfWatermarkRoute
+  '/tools/percentage-calculator': typeof ToolsPercentageCalculatorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/random-password-generator': typeof ToolsRandomPasswordGeneratorRoute
+  '/tools/recurring-deposit-calculator': typeof ToolsRecurringDepositCalculatorRoute
+  '/tools/remove-duplicate-lines': typeof ToolsRemoveDuplicateLinesRoute
+  '/tools/remove-extra-spaces': typeof ToolsRemoveExtraSpacesRoute
+  '/tools/salary-in-hand-estimator': typeof ToolsSalaryInHandEstimatorRoute
+  '/tools/schedule-iii-converter': typeof ToolsScheduleIiiConverterRoute
+  '/tools/sentence-counter': typeof ToolsSentenceCounterRoute
+  '/tools/sip-calculator': typeof ToolsSipCalculatorRoute
   '/tools/tds-interest-late-fee': typeof ToolsTdsInterestLateFeeRoute
+  '/tools/text-case-converter': typeof ToolsTextCaseConverterRoute
+  '/tools/text-comparison': typeof ToolsTextComparisonRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/text-reverser': typeof ToolsTextReverserRoute
+  '/tools/text-sorter': typeof ToolsTextSorterRoute
+  '/tools/time-duration-calculator': typeof ToolsTimeDurationCalculatorRoute
   '/tools/trial-balance-ledger-scrutiny': typeof ToolsTrialBalanceLedgerScrutinyRoute
+  '/tools/unit-converter': typeof ToolsUnitConverterRoute
+  '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
+  '/tools/url-encoder-decoder': typeof ToolsUrlEncoderDecoderRoute
+  '/tools/website-qr-generator': typeof ToolsWebsiteQrGeneratorRoute
+  '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/word-counter': typeof ToolsWordCounterRoute
+  '/tools/word-to-pdf': typeof ToolsWordToPdfRoute
+  '/tools/': typeof ToolsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
+    | '/contact'
+    | '/disclaimer'
+    | '/privacy'
+    | '/terms'
+    | '/tools/age-calculator'
+    | '/tools/bank-statement-pdf-to-excel'
+    | '/tools/barcode-generator'
+    | '/tools/base64-encoder-decoder'
+    | '/tools/cash-transaction-checker'
+    | '/tools/character-counter'
+    | '/tools/date-difference-calculator'
+    | '/tools/discount-calculator'
+    | '/tools/electricity-consumption-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
     | '/tools/excel-data-cleaner'
+    | '/tools/finance-checker'
     | '/tools/financial-ratio-calculator'
+    | '/tools/find-and-replace'
+    | '/tools/fixed-deposit-calculator'
+    | '/tools/fuel-cost-calculator'
+    | '/tools/gst-calculator'
     | '/tools/gst-interest-calculator'
     | '/tools/gst-invoice-validator'
+    | '/tools/gst-mismatch-checker'
     | '/tools/gstr2b-reconciliation'
+    | '/tools/image-compressor'
+    | '/tools/image-cropper'
+    | '/tools/image-format-converter'
+    | '/tools/image-inspector'
+    | '/tools/image-resizer'
+    | '/tools/image-to-pdf'
     | '/tools/income-tax-calculator'
+    | '/tools/loan-amortization-calculator'
+    | '/tools/passport-photo-sheet'
+    | '/tools/pdf-compressor'
+    | '/tools/pdf-merge-split-compress'
+    | '/tools/pdf-merger'
+    | '/tools/pdf-page-manager'
+    | '/tools/pdf-page-numbering'
+    | '/tools/pdf-protection'
+    | '/tools/pdf-splitter'
+    | '/tools/pdf-text-extractor'
+    | '/tools/pdf-to-image'
+    | '/tools/pdf-to-word'
+    | '/tools/pdf-watermark'
+    | '/tools/percentage-calculator'
+    | '/tools/phone-qr-generator'
+    | '/tools/random-password-generator'
+    | '/tools/recurring-deposit-calculator'
+    | '/tools/remove-duplicate-lines'
+    | '/tools/remove-extra-spaces'
+    | '/tools/salary-in-hand-estimator'
+    | '/tools/schedule-iii-converter'
+    | '/tools/sentence-counter'
+    | '/tools/sip-calculator'
     | '/tools/tds-interest-late-fee'
+    | '/tools/text-case-converter'
+    | '/tools/text-comparison'
+    | '/tools/text-qr-generator'
+    | '/tools/text-reverser'
+    | '/tools/text-sorter'
+    | '/tools/time-duration-calculator'
     | '/tools/trial-balance-ledger-scrutiny'
+    | '/tools/unit-converter'
+    | '/tools/upi-qr-generator'
+    | '/tools/url-encoder-decoder'
+    | '/tools/website-qr-generator'
+    | '/tools/wifi-qr-generator'
+    | '/tools/word-counter'
+    | '/tools/word-to-pdf'
+    | '/tools/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
+    | '/contact'
+    | '/disclaimer'
+    | '/privacy'
+    | '/terms'
+    | '/tools/age-calculator'
+    | '/tools/bank-statement-pdf-to-excel'
+    | '/tools/barcode-generator'
+    | '/tools/base64-encoder-decoder'
+    | '/tools/cash-transaction-checker'
+    | '/tools/character-counter'
+    | '/tools/date-difference-calculator'
+    | '/tools/discount-calculator'
+    | '/tools/electricity-consumption-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
     | '/tools/excel-data-cleaner'
+    | '/tools/finance-checker'
     | '/tools/financial-ratio-calculator'
+    | '/tools/find-and-replace'
+    | '/tools/fixed-deposit-calculator'
+    | '/tools/fuel-cost-calculator'
+    | '/tools/gst-calculator'
     | '/tools/gst-interest-calculator'
     | '/tools/gst-invoice-validator'
+    | '/tools/gst-mismatch-checker'
     | '/tools/gstr2b-reconciliation'
+    | '/tools/image-compressor'
+    | '/tools/image-cropper'
+    | '/tools/image-format-converter'
+    | '/tools/image-inspector'
+    | '/tools/image-resizer'
+    | '/tools/image-to-pdf'
     | '/tools/income-tax-calculator'
+    | '/tools/loan-amortization-calculator'
+    | '/tools/passport-photo-sheet'
+    | '/tools/pdf-compressor'
+    | '/tools/pdf-merge-split-compress'
+    | '/tools/pdf-merger'
+    | '/tools/pdf-page-manager'
+    | '/tools/pdf-page-numbering'
+    | '/tools/pdf-protection'
+    | '/tools/pdf-splitter'
+    | '/tools/pdf-text-extractor'
+    | '/tools/pdf-to-image'
+    | '/tools/pdf-to-word'
+    | '/tools/pdf-watermark'
+    | '/tools/percentage-calculator'
+    | '/tools/phone-qr-generator'
+    | '/tools/random-password-generator'
+    | '/tools/recurring-deposit-calculator'
+    | '/tools/remove-duplicate-lines'
+    | '/tools/remove-extra-spaces'
+    | '/tools/salary-in-hand-estimator'
+    | '/tools/schedule-iii-converter'
+    | '/tools/sentence-counter'
+    | '/tools/sip-calculator'
     | '/tools/tds-interest-late-fee'
+    | '/tools/text-case-converter'
+    | '/tools/text-comparison'
+    | '/tools/text-qr-generator'
+    | '/tools/text-reverser'
+    | '/tools/text-sorter'
+    | '/tools/time-duration-calculator'
     | '/tools/trial-balance-ledger-scrutiny'
+    | '/tools/unit-converter'
+    | '/tools/upi-qr-generator'
+    | '/tools/url-encoder-decoder'
+    | '/tools/website-qr-generator'
+    | '/tools/wifi-qr-generator'
+    | '/tools/word-counter'
+    | '/tools/word-to-pdf'
+    | '/tools'
   id:
     | '__root__'
     | '/'
+    | '/about'
+    | '/contact'
+    | '/disclaimer'
+    | '/privacy'
+    | '/terms'
+    | '/tools/age-calculator'
+    | '/tools/bank-statement-pdf-to-excel'
+    | '/tools/barcode-generator'
+    | '/tools/base64-encoder-decoder'
+    | '/tools/cash-transaction-checker'
+    | '/tools/character-counter'
+    | '/tools/date-difference-calculator'
+    | '/tools/discount-calculator'
+    | '/tools/electricity-consumption-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
     | '/tools/excel-data-cleaner'
+    | '/tools/finance-checker'
     | '/tools/financial-ratio-calculator'
+    | '/tools/find-and-replace'
+    | '/tools/fixed-deposit-calculator'
+    | '/tools/fuel-cost-calculator'
+    | '/tools/gst-calculator'
     | '/tools/gst-interest-calculator'
     | '/tools/gst-invoice-validator'
+    | '/tools/gst-mismatch-checker'
     | '/tools/gstr2b-reconciliation'
+    | '/tools/image-compressor'
+    | '/tools/image-cropper'
+    | '/tools/image-format-converter'
+    | '/tools/image-inspector'
+    | '/tools/image-resizer'
+    | '/tools/image-to-pdf'
     | '/tools/income-tax-calculator'
+    | '/tools/loan-amortization-calculator'
+    | '/tools/passport-photo-sheet'
+    | '/tools/pdf-compressor'
+    | '/tools/pdf-merge-split-compress'
+    | '/tools/pdf-merger'
+    | '/tools/pdf-page-manager'
+    | '/tools/pdf-page-numbering'
+    | '/tools/pdf-protection'
+    | '/tools/pdf-splitter'
+    | '/tools/pdf-text-extractor'
+    | '/tools/pdf-to-image'
+    | '/tools/pdf-to-word'
+    | '/tools/pdf-watermark'
+    | '/tools/percentage-calculator'
+    | '/tools/phone-qr-generator'
+    | '/tools/random-password-generator'
+    | '/tools/recurring-deposit-calculator'
+    | '/tools/remove-duplicate-lines'
+    | '/tools/remove-extra-spaces'
+    | '/tools/salary-in-hand-estimator'
+    | '/tools/schedule-iii-converter'
+    | '/tools/sentence-counter'
+    | '/tools/sip-calculator'
     | '/tools/tds-interest-late-fee'
+    | '/tools/text-case-converter'
+    | '/tools/text-comparison'
+    | '/tools/text-qr-generator'
+    | '/tools/text-reverser'
+    | '/tools/text-sorter'
+    | '/tools/time-duration-calculator'
     | '/tools/trial-balance-ledger-scrutiny'
+    | '/tools/unit-converter'
+    | '/tools/upi-qr-generator'
+    | '/tools/url-encoder-decoder'
+    | '/tools/website-qr-generator'
+    | '/tools/wifi-qr-generator'
+    | '/tools/word-counter'
+    | '/tools/word-to-pdf'
+    | '/tools/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  ContactRoute: typeof ContactRoute
+  DisclaimerRoute: typeof DisclaimerRoute
+  PrivacyRoute: typeof PrivacyRoute
+  TermsRoute: typeof TermsRoute
+  ToolsAgeCalculatorRoute: typeof ToolsAgeCalculatorRoute
+  ToolsBankStatementPdfToExcelRoute: typeof ToolsBankStatementPdfToExcelRoute
+  ToolsBarcodeGeneratorRoute: typeof ToolsBarcodeGeneratorRoute
+  ToolsBase64EncoderDecoderRoute: typeof ToolsBase64EncoderDecoderRoute
+  ToolsCashTransactionCheckerRoute: typeof ToolsCashTransactionCheckerRoute
+  ToolsCharacterCounterRoute: typeof ToolsCharacterCounterRoute
+  ToolsDateDifferenceCalculatorRoute: typeof ToolsDateDifferenceCalculatorRoute
+  ToolsDiscountCalculatorRoute: typeof ToolsDiscountCalculatorRoute
+  ToolsElectricityConsumptionCalculatorRoute: typeof ToolsElectricityConsumptionCalculatorRoute
+  ToolsEmailQrGeneratorRoute: typeof ToolsEmailQrGeneratorRoute
+  ToolsEmiCalculatorRoute: typeof ToolsEmiCalculatorRoute
   ToolsExcelDataCleanerRoute: typeof ToolsExcelDataCleanerRoute
+  ToolsFinanceCheckerRoute: typeof ToolsFinanceCheckerRoute
   ToolsFinancialRatioCalculatorRoute: typeof ToolsFinancialRatioCalculatorRoute
+  ToolsFindAndReplaceRoute: typeof ToolsFindAndReplaceRoute
+  ToolsFixedDepositCalculatorRoute: typeof ToolsFixedDepositCalculatorRoute
+  ToolsFuelCostCalculatorRoute: typeof ToolsFuelCostCalculatorRoute
+  ToolsGstCalculatorRoute: typeof ToolsGstCalculatorRoute
   ToolsGstInterestCalculatorRoute: typeof ToolsGstInterestCalculatorRoute
   ToolsGstInvoiceValidatorRoute: typeof ToolsGstInvoiceValidatorRoute
+  ToolsGstMismatchCheckerRoute: typeof ToolsGstMismatchCheckerRoute
   ToolsGstr2bReconciliationRoute: typeof ToolsGstr2bReconciliationRoute
+  ToolsImageCompressorRoute: typeof ToolsImageCompressorRoute
+  ToolsImageCropperRoute: typeof ToolsImageCropperRoute
+  ToolsImageFormatConverterRoute: typeof ToolsImageFormatConverterRoute
+  ToolsImageInspectorRoute: typeof ToolsImageInspectorRoute
+  ToolsImageResizerRoute: typeof ToolsImageResizerRoute
+  ToolsImageToPdfRoute: typeof ToolsImageToPdfRoute
   ToolsIncomeTaxCalculatorRoute: typeof ToolsIncomeTaxCalculatorRoute
+  ToolsLoanAmortizationCalculatorRoute: typeof ToolsLoanAmortizationCalculatorRoute
+  ToolsPassportPhotoSheetRoute: typeof ToolsPassportPhotoSheetRoute
+  ToolsPdfCompressorRoute: typeof ToolsPdfCompressorRoute
+  ToolsPdfMergeSplitCompressRoute: typeof ToolsPdfMergeSplitCompressRoute
+  ToolsPdfMergerRoute: typeof ToolsPdfMergerRoute
+  ToolsPdfPageManagerRoute: typeof ToolsPdfPageManagerRoute
+  ToolsPdfPageNumberingRoute: typeof ToolsPdfPageNumberingRoute
+  ToolsPdfProtectionRoute: typeof ToolsPdfProtectionRoute
+  ToolsPdfSplitterRoute: typeof ToolsPdfSplitterRoute
+  ToolsPdfTextExtractorRoute: typeof ToolsPdfTextExtractorRoute
+  ToolsPdfToImageRoute: typeof ToolsPdfToImageRoute
+  ToolsPdfToWordRoute: typeof ToolsPdfToWordRoute
+  ToolsPdfWatermarkRoute: typeof ToolsPdfWatermarkRoute
+  ToolsPercentageCalculatorRoute: typeof ToolsPercentageCalculatorRoute
+  ToolsPhoneQrGeneratorRoute: typeof ToolsPhoneQrGeneratorRoute
+  ToolsRandomPasswordGeneratorRoute: typeof ToolsRandomPasswordGeneratorRoute
+  ToolsRecurringDepositCalculatorRoute: typeof ToolsRecurringDepositCalculatorRoute
+  ToolsRemoveDuplicateLinesRoute: typeof ToolsRemoveDuplicateLinesRoute
+  ToolsRemoveExtraSpacesRoute: typeof ToolsRemoveExtraSpacesRoute
+  ToolsSalaryInHandEstimatorRoute: typeof ToolsSalaryInHandEstimatorRoute
+  ToolsScheduleIiiConverterRoute: typeof ToolsScheduleIiiConverterRoute
+  ToolsSentenceCounterRoute: typeof ToolsSentenceCounterRoute
+  ToolsSipCalculatorRoute: typeof ToolsSipCalculatorRoute
   ToolsTdsInterestLateFeeRoute: typeof ToolsTdsInterestLateFeeRoute
+  ToolsTextCaseConverterRoute: typeof ToolsTextCaseConverterRoute
+  ToolsTextComparisonRoute: typeof ToolsTextComparisonRoute
+  ToolsTextQrGeneratorRoute: typeof ToolsTextQrGeneratorRoute
+  ToolsTextReverserRoute: typeof ToolsTextReverserRoute
+  ToolsTextSorterRoute: typeof ToolsTextSorterRoute
+  ToolsTimeDurationCalculatorRoute: typeof ToolsTimeDurationCalculatorRoute
   ToolsTrialBalanceLedgerScrutinyRoute: typeof ToolsTrialBalanceLedgerScrutinyRoute
+  ToolsUnitConverterRoute: typeof ToolsUnitConverterRoute
+  ToolsUpiQrGeneratorRoute: typeof ToolsUpiQrGeneratorRoute
+  ToolsUrlEncoderDecoderRoute: typeof ToolsUrlEncoderDecoderRoute
+  ToolsWebsiteQrGeneratorRoute: typeof ToolsWebsiteQrGeneratorRoute
+  ToolsWifiQrGeneratorRoute: typeof ToolsWifiQrGeneratorRoute
+  ToolsWordCounterRoute: typeof ToolsWordCounterRoute
+  ToolsWordToPdfRoute: typeof ToolsWordToPdfRoute
+  ToolsIndexRoute: typeof ToolsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -162,6 +1023,125 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disclaimer': {
+      id: '/disclaimer'
+      path: '/disclaimer'
+      fullPath: '/disclaimer'
+      preLoaderRoute: typeof DisclaimerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/': {
+      id: '/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof ToolsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/age-calculator': {
+      id: '/tools/age-calculator'
+      path: '/tools/age-calculator'
+      fullPath: '/tools/age-calculator'
+      preLoaderRoute: typeof ToolsAgeCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/bank-statement-pdf-to-excel': {
+      id: '/tools/bank-statement-pdf-to-excel'
+      path: '/tools/bank-statement-pdf-to-excel'
+      fullPath: '/tools/bank-statement-pdf-to-excel'
+      preLoaderRoute: typeof ToolsBankStatementPdfToExcelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/barcode-generator': {
+      id: '/tools/barcode-generator'
+      path: '/tools/barcode-generator'
+      fullPath: '/tools/barcode-generator'
+      preLoaderRoute: typeof ToolsBarcodeGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/base64-encoder-decoder': {
+      id: '/tools/base64-encoder-decoder'
+      path: '/tools/base64-encoder-decoder'
+      fullPath: '/tools/base64-encoder-decoder'
+      preLoaderRoute: typeof ToolsBase64EncoderDecoderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/cash-transaction-checker': {
+      id: '/tools/cash-transaction-checker'
+      path: '/tools/cash-transaction-checker'
+      fullPath: '/tools/cash-transaction-checker'
+      preLoaderRoute: typeof ToolsCashTransactionCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/character-counter': {
+      id: '/tools/character-counter'
+      path: '/tools/character-counter'
+      fullPath: '/tools/character-counter'
+      preLoaderRoute: typeof ToolsCharacterCounterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/date-difference-calculator': {
+      id: '/tools/date-difference-calculator'
+      path: '/tools/date-difference-calculator'
+      fullPath: '/tools/date-difference-calculator'
+      preLoaderRoute: typeof ToolsDateDifferenceCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/discount-calculator': {
+      id: '/tools/discount-calculator'
+      path: '/tools/discount-calculator'
+      fullPath: '/tools/discount-calculator'
+      preLoaderRoute: typeof ToolsDiscountCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/electricity-consumption-calculator': {
+      id: '/tools/electricity-consumption-calculator'
+      path: '/tools/electricity-consumption-calculator'
+      fullPath: '/tools/electricity-consumption-calculator'
+      preLoaderRoute: typeof ToolsElectricityConsumptionCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/email-qr-generator': {
+      id: '/tools/email-qr-generator'
+      path: '/tools/email-qr-generator'
+      fullPath: '/tools/email-qr-generator'
+      preLoaderRoute: typeof ToolsEmailQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/emi-calculator': {
+      id: '/tools/emi-calculator'
+      path: '/tools/emi-calculator'
+      fullPath: '/tools/emi-calculator'
+      preLoaderRoute: typeof ToolsEmiCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/excel-data-cleaner': {
       id: '/tools/excel-data-cleaner'
       path: '/tools/excel-data-cleaner'
@@ -169,11 +1149,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsExcelDataCleanerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/finance-checker': {
+      id: '/tools/finance-checker'
+      path: '/tools/finance-checker'
+      fullPath: '/tools/finance-checker'
+      preLoaderRoute: typeof ToolsFinanceCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/financial-ratio-calculator': {
       id: '/tools/financial-ratio-calculator'
       path: '/tools/financial-ratio-calculator'
       fullPath: '/tools/financial-ratio-calculator'
       preLoaderRoute: typeof ToolsFinancialRatioCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/find-and-replace': {
+      id: '/tools/find-and-replace'
+      path: '/tools/find-and-replace'
+      fullPath: '/tools/find-and-replace'
+      preLoaderRoute: typeof ToolsFindAndReplaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/fixed-deposit-calculator': {
+      id: '/tools/fixed-deposit-calculator'
+      path: '/tools/fixed-deposit-calculator'
+      fullPath: '/tools/fixed-deposit-calculator'
+      preLoaderRoute: typeof ToolsFixedDepositCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/fuel-cost-calculator': {
+      id: '/tools/fuel-cost-calculator'
+      path: '/tools/fuel-cost-calculator'
+      fullPath: '/tools/fuel-cost-calculator'
+      preLoaderRoute: typeof ToolsFuelCostCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/gst-calculator': {
+      id: '/tools/gst-calculator'
+      path: '/tools/gst-calculator'
+      fullPath: '/tools/gst-calculator'
+      preLoaderRoute: typeof ToolsGstCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/gst-interest-calculator': {
@@ -190,11 +1205,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsGstInvoiceValidatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/gst-mismatch-checker': {
+      id: '/tools/gst-mismatch-checker'
+      path: '/tools/gst-mismatch-checker'
+      fullPath: '/tools/gst-mismatch-checker'
+      preLoaderRoute: typeof ToolsGstMismatchCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/gstr2b-reconciliation': {
       id: '/tools/gstr2b-reconciliation'
       path: '/tools/gstr2b-reconciliation'
       fullPath: '/tools/gstr2b-reconciliation'
       preLoaderRoute: typeof ToolsGstr2bReconciliationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-compressor': {
+      id: '/tools/image-compressor'
+      path: '/tools/image-compressor'
+      fullPath: '/tools/image-compressor'
+      preLoaderRoute: typeof ToolsImageCompressorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-cropper': {
+      id: '/tools/image-cropper'
+      path: '/tools/image-cropper'
+      fullPath: '/tools/image-cropper'
+      preLoaderRoute: typeof ToolsImageCropperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-format-converter': {
+      id: '/tools/image-format-converter'
+      path: '/tools/image-format-converter'
+      fullPath: '/tools/image-format-converter'
+      preLoaderRoute: typeof ToolsImageFormatConverterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-inspector': {
+      id: '/tools/image-inspector'
+      path: '/tools/image-inspector'
+      fullPath: '/tools/image-inspector'
+      preLoaderRoute: typeof ToolsImageInspectorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-resizer': {
+      id: '/tools/image-resizer'
+      path: '/tools/image-resizer'
+      fullPath: '/tools/image-resizer'
+      preLoaderRoute: typeof ToolsImageResizerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-to-pdf': {
+      id: '/tools/image-to-pdf'
+      path: '/tools/image-to-pdf'
+      fullPath: '/tools/image-to-pdf'
+      preLoaderRoute: typeof ToolsImageToPdfRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/income-tax-calculator': {
@@ -204,11 +1268,214 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsIncomeTaxCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/loan-amortization-calculator': {
+      id: '/tools/loan-amortization-calculator'
+      path: '/tools/loan-amortization-calculator'
+      fullPath: '/tools/loan-amortization-calculator'
+      preLoaderRoute: typeof ToolsLoanAmortizationCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/passport-photo-sheet': {
+      id: '/tools/passport-photo-sheet'
+      path: '/tools/passport-photo-sheet'
+      fullPath: '/tools/passport-photo-sheet'
+      preLoaderRoute: typeof ToolsPassportPhotoSheetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-compressor': {
+      id: '/tools/pdf-compressor'
+      path: '/tools/pdf-compressor'
+      fullPath: '/tools/pdf-compressor'
+      preLoaderRoute: typeof ToolsPdfCompressorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-merge-split-compress': {
+      id: '/tools/pdf-merge-split-compress'
+      path: '/tools/pdf-merge-split-compress'
+      fullPath: '/tools/pdf-merge-split-compress'
+      preLoaderRoute: typeof ToolsPdfMergeSplitCompressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-merger': {
+      id: '/tools/pdf-merger'
+      path: '/tools/pdf-merger'
+      fullPath: '/tools/pdf-merger'
+      preLoaderRoute: typeof ToolsPdfMergerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-page-manager': {
+      id: '/tools/pdf-page-manager'
+      path: '/tools/pdf-page-manager'
+      fullPath: '/tools/pdf-page-manager'
+      preLoaderRoute: typeof ToolsPdfPageManagerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-page-numbering': {
+      id: '/tools/pdf-page-numbering'
+      path: '/tools/pdf-page-numbering'
+      fullPath: '/tools/pdf-page-numbering'
+      preLoaderRoute: typeof ToolsPdfPageNumberingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-protection': {
+      id: '/tools/pdf-protection'
+      path: '/tools/pdf-protection'
+      fullPath: '/tools/pdf-protection'
+      preLoaderRoute: typeof ToolsPdfProtectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-splitter': {
+      id: '/tools/pdf-splitter'
+      path: '/tools/pdf-splitter'
+      fullPath: '/tools/pdf-splitter'
+      preLoaderRoute: typeof ToolsPdfSplitterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-text-extractor': {
+      id: '/tools/pdf-text-extractor'
+      path: '/tools/pdf-text-extractor'
+      fullPath: '/tools/pdf-text-extractor'
+      preLoaderRoute: typeof ToolsPdfTextExtractorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-to-image': {
+      id: '/tools/pdf-to-image'
+      path: '/tools/pdf-to-image'
+      fullPath: '/tools/pdf-to-image'
+      preLoaderRoute: typeof ToolsPdfToImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-to-word': {
+      id: '/tools/pdf-to-word'
+      path: '/tools/pdf-to-word'
+      fullPath: '/tools/pdf-to-word'
+      preLoaderRoute: typeof ToolsPdfToWordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-watermark': {
+      id: '/tools/pdf-watermark'
+      path: '/tools/pdf-watermark'
+      fullPath: '/tools/pdf-watermark'
+      preLoaderRoute: typeof ToolsPdfWatermarkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/percentage-calculator': {
+      id: '/tools/percentage-calculator'
+      path: '/tools/percentage-calculator'
+      fullPath: '/tools/percentage-calculator'
+      preLoaderRoute: typeof ToolsPercentageCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/phone-qr-generator': {
+      id: '/tools/phone-qr-generator'
+      path: '/tools/phone-qr-generator'
+      fullPath: '/tools/phone-qr-generator'
+      preLoaderRoute: typeof ToolsPhoneQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/random-password-generator': {
+      id: '/tools/random-password-generator'
+      path: '/tools/random-password-generator'
+      fullPath: '/tools/random-password-generator'
+      preLoaderRoute: typeof ToolsRandomPasswordGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/recurring-deposit-calculator': {
+      id: '/tools/recurring-deposit-calculator'
+      path: '/tools/recurring-deposit-calculator'
+      fullPath: '/tools/recurring-deposit-calculator'
+      preLoaderRoute: typeof ToolsRecurringDepositCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/remove-duplicate-lines': {
+      id: '/tools/remove-duplicate-lines'
+      path: '/tools/remove-duplicate-lines'
+      fullPath: '/tools/remove-duplicate-lines'
+      preLoaderRoute: typeof ToolsRemoveDuplicateLinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/remove-extra-spaces': {
+      id: '/tools/remove-extra-spaces'
+      path: '/tools/remove-extra-spaces'
+      fullPath: '/tools/remove-extra-spaces'
+      preLoaderRoute: typeof ToolsRemoveExtraSpacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/salary-in-hand-estimator': {
+      id: '/tools/salary-in-hand-estimator'
+      path: '/tools/salary-in-hand-estimator'
+      fullPath: '/tools/salary-in-hand-estimator'
+      preLoaderRoute: typeof ToolsSalaryInHandEstimatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/schedule-iii-converter': {
+      id: '/tools/schedule-iii-converter'
+      path: '/tools/schedule-iii-converter'
+      fullPath: '/tools/schedule-iii-converter'
+      preLoaderRoute: typeof ToolsScheduleIiiConverterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/sentence-counter': {
+      id: '/tools/sentence-counter'
+      path: '/tools/sentence-counter'
+      fullPath: '/tools/sentence-counter'
+      preLoaderRoute: typeof ToolsSentenceCounterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/sip-calculator': {
+      id: '/tools/sip-calculator'
+      path: '/tools/sip-calculator'
+      fullPath: '/tools/sip-calculator'
+      preLoaderRoute: typeof ToolsSipCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/tds-interest-late-fee': {
       id: '/tools/tds-interest-late-fee'
       path: '/tools/tds-interest-late-fee'
       fullPath: '/tools/tds-interest-late-fee'
       preLoaderRoute: typeof ToolsTdsInterestLateFeeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-case-converter': {
+      id: '/tools/text-case-converter'
+      path: '/tools/text-case-converter'
+      fullPath: '/tools/text-case-converter'
+      preLoaderRoute: typeof ToolsTextCaseConverterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-comparison': {
+      id: '/tools/text-comparison'
+      path: '/tools/text-comparison'
+      fullPath: '/tools/text-comparison'
+      preLoaderRoute: typeof ToolsTextComparisonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-qr-generator': {
+      id: '/tools/text-qr-generator'
+      path: '/tools/text-qr-generator'
+      fullPath: '/tools/text-qr-generator'
+      preLoaderRoute: typeof ToolsTextQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-reverser': {
+      id: '/tools/text-reverser'
+      path: '/tools/text-reverser'
+      fullPath: '/tools/text-reverser'
+      preLoaderRoute: typeof ToolsTextReverserRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-sorter': {
+      id: '/tools/text-sorter'
+      path: '/tools/text-sorter'
+      fullPath: '/tools/text-sorter'
+      preLoaderRoute: typeof ToolsTextSorterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/time-duration-calculator': {
+      id: '/tools/time-duration-calculator'
+      path: '/tools/time-duration-calculator'
+      fullPath: '/tools/time-duration-calculator'
+      preLoaderRoute: typeof ToolsTimeDurationCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/trial-balance-ledger-scrutiny': {
@@ -218,19 +1485,134 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsTrialBalanceLedgerScrutinyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/unit-converter': {
+      id: '/tools/unit-converter'
+      path: '/tools/unit-converter'
+      fullPath: '/tools/unit-converter'
+      preLoaderRoute: typeof ToolsUnitConverterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/upi-qr-generator': {
+      id: '/tools/upi-qr-generator'
+      path: '/tools/upi-qr-generator'
+      fullPath: '/tools/upi-qr-generator'
+      preLoaderRoute: typeof ToolsUpiQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/url-encoder-decoder': {
+      id: '/tools/url-encoder-decoder'
+      path: '/tools/url-encoder-decoder'
+      fullPath: '/tools/url-encoder-decoder'
+      preLoaderRoute: typeof ToolsUrlEncoderDecoderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/website-qr-generator': {
+      id: '/tools/website-qr-generator'
+      path: '/tools/website-qr-generator'
+      fullPath: '/tools/website-qr-generator'
+      preLoaderRoute: typeof ToolsWebsiteQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/wifi-qr-generator': {
+      id: '/tools/wifi-qr-generator'
+      path: '/tools/wifi-qr-generator'
+      fullPath: '/tools/wifi-qr-generator'
+      preLoaderRoute: typeof ToolsWifiQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/word-counter': {
+      id: '/tools/word-counter'
+      path: '/tools/word-counter'
+      fullPath: '/tools/word-counter'
+      preLoaderRoute: typeof ToolsWordCounterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/word-to-pdf': {
+      id: '/tools/word-to-pdf'
+      path: '/tools/word-to-pdf'
+      fullPath: '/tools/word-to-pdf'
+      preLoaderRoute: typeof ToolsWordToPdfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  ContactRoute: ContactRoute,
+  DisclaimerRoute: DisclaimerRoute,
+  PrivacyRoute: PrivacyRoute,
+  TermsRoute: TermsRoute,
+  ToolsAgeCalculatorRoute: ToolsAgeCalculatorRoute,
+  ToolsBankStatementPdfToExcelRoute: ToolsBankStatementPdfToExcelRoute,
+  ToolsBarcodeGeneratorRoute: ToolsBarcodeGeneratorRoute,
+  ToolsBase64EncoderDecoderRoute: ToolsBase64EncoderDecoderRoute,
+  ToolsCashTransactionCheckerRoute: ToolsCashTransactionCheckerRoute,
+  ToolsCharacterCounterRoute: ToolsCharacterCounterRoute,
+  ToolsDateDifferenceCalculatorRoute: ToolsDateDifferenceCalculatorRoute,
+  ToolsDiscountCalculatorRoute: ToolsDiscountCalculatorRoute,
+  ToolsElectricityConsumptionCalculatorRoute:
+    ToolsElectricityConsumptionCalculatorRoute,
+  ToolsEmailQrGeneratorRoute: ToolsEmailQrGeneratorRoute,
+  ToolsEmiCalculatorRoute: ToolsEmiCalculatorRoute,
   ToolsExcelDataCleanerRoute: ToolsExcelDataCleanerRoute,
+  ToolsFinanceCheckerRoute: ToolsFinanceCheckerRoute,
   ToolsFinancialRatioCalculatorRoute: ToolsFinancialRatioCalculatorRoute,
+  ToolsFindAndReplaceRoute: ToolsFindAndReplaceRoute,
+  ToolsFixedDepositCalculatorRoute: ToolsFixedDepositCalculatorRoute,
+  ToolsFuelCostCalculatorRoute: ToolsFuelCostCalculatorRoute,
+  ToolsGstCalculatorRoute: ToolsGstCalculatorRoute,
   ToolsGstInterestCalculatorRoute: ToolsGstInterestCalculatorRoute,
   ToolsGstInvoiceValidatorRoute: ToolsGstInvoiceValidatorRoute,
+  ToolsGstMismatchCheckerRoute: ToolsGstMismatchCheckerRoute,
   ToolsGstr2bReconciliationRoute: ToolsGstr2bReconciliationRoute,
+  ToolsImageCompressorRoute: ToolsImageCompressorRoute,
+  ToolsImageCropperRoute: ToolsImageCropperRoute,
+  ToolsImageFormatConverterRoute: ToolsImageFormatConverterRoute,
+  ToolsImageInspectorRoute: ToolsImageInspectorRoute,
+  ToolsImageResizerRoute: ToolsImageResizerRoute,
+  ToolsImageToPdfRoute: ToolsImageToPdfRoute,
   ToolsIncomeTaxCalculatorRoute: ToolsIncomeTaxCalculatorRoute,
+  ToolsLoanAmortizationCalculatorRoute: ToolsLoanAmortizationCalculatorRoute,
+  ToolsPassportPhotoSheetRoute: ToolsPassportPhotoSheetRoute,
+  ToolsPdfCompressorRoute: ToolsPdfCompressorRoute,
+  ToolsPdfMergeSplitCompressRoute: ToolsPdfMergeSplitCompressRoute,
+  ToolsPdfMergerRoute: ToolsPdfMergerRoute,
+  ToolsPdfPageManagerRoute: ToolsPdfPageManagerRoute,
+  ToolsPdfPageNumberingRoute: ToolsPdfPageNumberingRoute,
+  ToolsPdfProtectionRoute: ToolsPdfProtectionRoute,
+  ToolsPdfSplitterRoute: ToolsPdfSplitterRoute,
+  ToolsPdfTextExtractorRoute: ToolsPdfTextExtractorRoute,
+  ToolsPdfToImageRoute: ToolsPdfToImageRoute,
+  ToolsPdfToWordRoute: ToolsPdfToWordRoute,
+  ToolsPdfWatermarkRoute: ToolsPdfWatermarkRoute,
+  ToolsPercentageCalculatorRoute: ToolsPercentageCalculatorRoute,
+  ToolsPhoneQrGeneratorRoute: ToolsPhoneQrGeneratorRoute,
+  ToolsRandomPasswordGeneratorRoute: ToolsRandomPasswordGeneratorRoute,
+  ToolsRecurringDepositCalculatorRoute: ToolsRecurringDepositCalculatorRoute,
+  ToolsRemoveDuplicateLinesRoute: ToolsRemoveDuplicateLinesRoute,
+  ToolsRemoveExtraSpacesRoute: ToolsRemoveExtraSpacesRoute,
+  ToolsSalaryInHandEstimatorRoute: ToolsSalaryInHandEstimatorRoute,
+  ToolsScheduleIiiConverterRoute: ToolsScheduleIiiConverterRoute,
+  ToolsSentenceCounterRoute: ToolsSentenceCounterRoute,
+  ToolsSipCalculatorRoute: ToolsSipCalculatorRoute,
   ToolsTdsInterestLateFeeRoute: ToolsTdsInterestLateFeeRoute,
+  ToolsTextCaseConverterRoute: ToolsTextCaseConverterRoute,
+  ToolsTextComparisonRoute: ToolsTextComparisonRoute,
+  ToolsTextQrGeneratorRoute: ToolsTextQrGeneratorRoute,
+  ToolsTextReverserRoute: ToolsTextReverserRoute,
+  ToolsTextSorterRoute: ToolsTextSorterRoute,
+  ToolsTimeDurationCalculatorRoute: ToolsTimeDurationCalculatorRoute,
   ToolsTrialBalanceLedgerScrutinyRoute: ToolsTrialBalanceLedgerScrutinyRoute,
+  ToolsUnitConverterRoute: ToolsUnitConverterRoute,
+  ToolsUpiQrGeneratorRoute: ToolsUpiQrGeneratorRoute,
+  ToolsUrlEncoderDecoderRoute: ToolsUrlEncoderDecoderRoute,
+  ToolsWebsiteQrGeneratorRoute: ToolsWebsiteQrGeneratorRoute,
+  ToolsWifiQrGeneratorRoute: ToolsWifiQrGeneratorRoute,
+  ToolsWordCounterRoute: ToolsWordCounterRoute,
+  ToolsWordToPdfRoute: ToolsWordToPdfRoute,
+  ToolsIndexRoute: ToolsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
