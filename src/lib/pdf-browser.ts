@@ -3,6 +3,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import type { PdfTextToken, StatementInputLine } from "./calc/bank-statement";
+import type { PositionedText } from "./calc/pdf-table";
 import { evaluateCompressionResult, type CompressionEvaluation } from "./calc/pdf-tools";
 
 async function getPdfJs() {
@@ -37,7 +38,10 @@ async function openPdfJsDocument(fileBytes: Uint8Array, fileLabel: string) {
         `"${fileLabel}" is password-protected. Browser tools cannot unlock encrypted PDFs without the password—please save an unprotected copy using your password and upload again.`,
       );
     }
-    throw new PdfAccessError("corrupted", `Could not parse "${fileLabel}". Make sure it is a valid, uncorrupted PDF.`);
+    throw new PdfAccessError(
+      "corrupted",
+      `Could not parse "${fileLabel}". Make sure it is a valid, uncorrupted PDF.`,
+    );
   }
 }
 
@@ -83,11 +87,15 @@ export async function extractPdfStatementLines(
   const totalPages = pdf.numPages;
   const allLines: StatementInputLine[] = [];
   let ocrPages = 0;
-  let ocrWorker: Awaited<ReturnType<typeof import("tesseract.js")["createWorker"]>> | null = null;
+  let ocrWorker: Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>> | null = null;
 
   try {
     for (let pageNo = 1; pageNo <= totalPages; pageNo++) {
-      options.onProgress?.({ stage: `Reading page ${pageNo} of ${totalPages}...`, page: pageNo, totalPages });
+      options.onProgress?.({
+        stage: `Reading page ${pageNo} of ${totalPages}...`,
+        page: pageNo,
+        totalPages,
+      });
       const page = await pdf.getPage(pageNo);
 
       let pageTextLines: StatementInputLine[] = [];
@@ -130,10 +138,15 @@ export async function extractPdfStatementLines(
         });
       }
 
-      const needsOcr = options.forceOcr === true || (options.runOcrOnEmptyPages && nonSpaceChars < 30);
+      const needsOcr =
+        options.forceOcr === true || (options.runOcrOnEmptyPages && nonSpaceChars < 30);
       if (needsOcr) {
         ocrPages++;
-        options.onProgress?.({ stage: `Running local OCR on page ${pageNo} of ${totalPages}...`, page: pageNo, totalPages });
+        options.onProgress?.({
+          stage: `Running local OCR on page ${pageNo} of ${totalPages}...`,
+          page: pageNo,
+          totalPages,
+        });
         if (!ocrWorker) {
           const { createWorker } = await import("tesseract.js");
           ocrWorker = await createWorker("eng");
@@ -200,7 +213,11 @@ export interface RenderedPdfThumbnail {
 export async function renderPdfThumbnails(
   fileBytes: Uint8Array,
   fileLabel: string,
-  options: { scale?: number; maxPages?: number; onProgress?: (done: number, total: number) => void } = {},
+  options: {
+    scale?: number;
+    maxPages?: number;
+    onProgress?: (done: number, total: number) => void;
+  } = {},
 ): Promise<{ thumbnails: RenderedPdfThumbnail[]; totalPages: number }> {
   const { task, pdf } = await openPdfJsDocument(fileBytes, fileLabel);
   const totalPages = pdf.numPages;
@@ -285,11 +302,17 @@ export async function compressPdfRasterized(
   const outBytes = await outDoc.save({ useObjectStreams: true });
   return {
     bytes: outBytes,
-    evaluation: evaluateCompressionResult(fileBytes.byteLength, outBytes.byteLength, opts.targetBytes),
+    evaluation: evaluateCompressionResult(
+      fileBytes.byteLength,
+      outBytes.byteLength,
+      opts.targetBytes,
+    ),
   };
 }
 
-export async function buildZipFromFiles(files: { name: string; bytes: Uint8Array }[]): Promise<Blob> {
+export async function buildZipFromFiles(
+  files: { name: string; bytes: Uint8Array }[],
+): Promise<Blob> {
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
   for (const f of files) {
@@ -405,7 +428,10 @@ export async function extractPdfTextByPage(
         if (last && Math.abs(last.y - s.y) <= 3.5) last.texts.push(s.text);
         else rows.push({ y: s.y, texts: [s.text] });
       }
-      const text = rows.map((r) => r.texts.join(" ")).join("\n").trim();
+      const text = rows
+        .map((r) => r.texts.join(" "))
+        .join("\n")
+        .trim();
       const nonSpace = text.replace(/\s+/g, "").length;
       const likelyScanned = nonSpace < 25;
       if (likelyScanned) emptyPageCount++;
@@ -414,7 +440,10 @@ export async function extractPdfTextByPage(
     }
 
     const combinedText = pages
-      .map((pg) => `--- Page ${pg.pageNumber} ---\n${pg.text || "[No selectable text found — scanned page requires OCR]"}`)
+      .map(
+        (pg) =>
+          `--- Page ${pg.pageNumber} ---\n${pg.text || "[No selectable text found — scanned page requires OCR]"}`,
+      )
       .join("\n\n");
 
     return { totalPages, pages, combinedText, emptyPageCount };
@@ -461,8 +490,7 @@ export async function extractPdfStructuredParagraphs(
         continue;
       }
 
-      const avgSize =
-        spans.reduce((acc, s) => acc + s.h, 0) / Math.max(1, spans.length);
+      const avgSize = spans.reduce((acc, s) => acc + s.h, 0) / Math.max(1, spans.length);
 
       spans.sort((a, b) => (Math.abs(b.y - a.y) > 3.5 ? b.y - a.y : a.x - b.x));
       const lines: { y: number; size: number; text: string }[] = [];
@@ -485,12 +513,7 @@ export async function extractPdfStructuredParagraphs(
         const gap = prevLine ? Math.abs(prevLine.y - ln.y) : 999;
         const prevPara = paragraphs[paragraphs.length - 1];
 
-        if (
-          prevPara &&
-          !prevPara.isHeading &&
-          !isHeading &&
-          gap <= ln.size * 1.75
-        ) {
+        if (prevPara && !prevPara.isHeading && !isHeading && gap <= ln.size * 1.75) {
           prevPara.text = `${prevPara.text} ${ln.text}`;
         } else {
           paragraphs.push({ text: ln.text, isHeading });
@@ -502,6 +525,43 @@ export async function extractPdfStructuredParagraphs(
     }
 
     return { totalPages, emptyPageCount, pages };
+  } finally {
+    await pdf.cleanup();
+    await task.destroy();
+  }
+}
+
+/** Positioned text runs per page, for table extraction (PDF to Excel). */
+export async function extractPdfPositionedText(
+  fileBytes: Uint8Array,
+  fileLabel: string,
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ pageNumber: number; items: PositionedText[] }[]> {
+  const { task, pdf } = await openPdfJsDocument(fileBytes, fileLabel);
+  const out: { pageNumber: number; items: PositionedText[] }[] = [];
+  try {
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const items: PositionedText[] = [];
+      for (const raw of tc.items) {
+        if (!("str" in raw) || typeof raw.str !== "string" || !raw.str.trim()) continue;
+        const tr = raw.transform as number[];
+        items.push({
+          x: tr[4] ?? 0,
+          y: tr[5] ?? 0,
+          w: typeof raw.width === "number" ? raw.width : raw.str.length * 5,
+          h: Math.abs(
+            typeof raw.height === "number" && raw.height > 0 ? raw.height : (tr[3] ?? 10),
+          ),
+          text: raw.str,
+        });
+      }
+      out.push({ pageNumber: p, items });
+      page.cleanup();
+      onProgress?.(p, pdf.numPages);
+    }
+    return out;
   } finally {
     await pdf.cleanup();
     await task.destroy();

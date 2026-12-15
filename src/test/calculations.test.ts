@@ -1,11 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { dateToIsoLocal, parseIsoDate, parseNumber } from "@/lib/calc/numbers";
-import { computeRatio, EMPTY_INPUTS, RATIOS, SAMPLE_INPUTS, validateRatioInputs } from "@/lib/calc/ratios";
-import { computeInterest, daysOfDelay, defaultDueDate, getGstFyMeta, GST_RETURN_SCHEMES, periodsForFY, validateEntry } from "@/lib/calc/gst-interest";
+import {
+  computeRatio,
+  EMPTY_INPUTS,
+  RATIOS,
+  SAMPLE_INPUTS,
+  validateRatioInputs,
+} from "@/lib/calc/ratios";
+import {
+  computeInterest,
+  daysOfDelay,
+  defaultDueDate,
+  getGstFyMeta,
+  GST_RETURN_SCHEMES,
+  periodsForFY,
+  validateEntry,
+} from "@/lib/calc/gst-interest";
 import { cleanGrid, DEFAULT_OPTIONS } from "@/lib/calc/excel-clean";
-import { computeIncomeTax, EMPTY_TAX_FIELDS, getTaxPeriodMeta, validateTaxFields } from "@/lib/calc/income-tax";
-import { computeLateFee234E, computeTdsInterest, countTdsMonths, defaultReturnDueDate, defaultTdsDueDate, validateTdsEntry } from "@/lib/calc/tds-interest";
-import { computeGstinChecksum, normalizeInvoiceDate, normalizePosState, parseTolerance, validateGstin, validateInvoiceBatch, validateInvoiceRow } from "@/lib/calc/gst-validator";
+import {
+  computeIncomeTax,
+  EMPTY_TAX_FIELDS,
+  getTaxPeriodMeta,
+  validateTaxFields,
+} from "@/lib/calc/income-tax";
+import {
+  computeLateFee234E,
+  computeTdsInterest,
+  countTdsMonths,
+  defaultReturnDueDate,
+  defaultTdsDueDate,
+  validateTdsEntry,
+} from "@/lib/calc/tds-interest";
+import {
+  computeGstinChecksum,
+  normalizeInvoiceDate,
+  normalizePosState,
+  parseTolerance,
+  validateGstin,
+  validateInvoiceBatch,
+  validateInvoiceRow,
+} from "@/lib/calc/gst-validator";
 import {
   detectHeaderRowIndex,
   detectReconColumns,
@@ -60,10 +94,23 @@ import {
   type WorkbookGrids,
 } from "@/lib/calc/finance-checker";
 import { buildStyledWorkbookBytes } from "@/lib/xlsx-styled";
-import { computeImagePlacement, imagesToPdf, PDF_MARGIN_PRESETS, sanitizePdfFileName } from "@/lib/calc/pdf-tools";
+import {
+  computeImagePlacement,
+  imagesToPdf,
+  PDF_MARGIN_PRESETS,
+  sanitizePdfFileName,
+} from "@/lib/calc/pdf-tools";
 import { pdfImageMaxSide } from "@/lib/calc/image-tools";
 import { PDFDocument } from "pdf-lib";
-import { buildSchedule3Sheets, reportingDates, classifyAsset, classifyLiability, convertToSchedule3, headTotal, sectionTotal } from "@/lib/calc/schedule3";
+import {
+  buildSchedule3Sheets,
+  reportingDates,
+  classifyAsset,
+  classifyLiability,
+  convertToSchedule3,
+  headTotal,
+  sectionTotal,
+} from "@/lib/calc/schedule3";
 
 const r = (id: string) => RATIOS.find((x) => x.id === id)!;
 
@@ -99,7 +146,10 @@ describe("dates", () => {
 describe("financial ratios", () => {
   const { values } = validateRatioInputs(SAMPLE_INPUTS);
   it("computes sample ratios correctly", () => {
-    const v = (id: string) => { const res = computeRatio(r(id), values); return res.status === "ok" ? res.value : NaN; };
+    const v = (id: string) => {
+      const res = computeRatio(r(id), values);
+      return res.status === "ok" ? res.value : NaN;
+    };
     expect(v("current")).toBeCloseTo(1.7);
     expect(v("quick")).toBeCloseTo(1.1);
     expect(v("cash")).toBeCloseTo(0.3);
@@ -113,7 +163,11 @@ describe("financial ratios", () => {
     expect(v("dso")).toBeCloseTo(30.416666);
   });
   it("zero denominator is not calculable, not Infinity", () => {
-    const { values: z } = validateRatioInputs({ ...SAMPLE_INPUTS, currentLiabilities: "0", financeCost: "0" });
+    const { values: z } = validateRatioInputs({
+      ...SAMPLE_INPUTS,
+      currentLiabilities: "0",
+      financeCost: "0",
+    });
     expect(computeRatio(r("current"), z).status).toBe("undefined");
     expect(computeRatio(r("icr"), z).status).toBe("undefined");
   });
@@ -157,23 +211,54 @@ describe("GST interest", () => {
   });
   it("computes interest = amount × rate × days / basis", () => {
     const w = computeInterest(
-      { id: "1", period: "2024-04", type: "delayed", amount: 100000, startDate: "2024-05-20", endDate: "2024-06-19", startSource: "schedule" },
+      {
+        id: "1",
+        period: "2024-04",
+        type: "delayed",
+        amount: 100000,
+        startDate: "2024-05-20",
+        endDate: "2024-06-19",
+        startSource: "schedule",
+      },
       { ratePayment: 18, rateItc: 24, dayBasis: 365 },
     );
     expect(w.days).toBe(30);
     expect(w.interest).toBeCloseTo(1479.45, 2);
-    const itc = computeInterest({ ...w.entry, type: "itc" }, { ratePayment: 18, rateItc: 24, dayBasis: 365 });
+    const itc = computeInterest(
+      { ...w.entry, type: "itc" },
+      { ratePayment: 18, rateItc: 24, dayBasis: 365 },
+    );
     expect(itc.interest).toBeCloseTo(1972.6, 2);
   });
   it("validates zero, negative, blank and invalid inputs", () => {
-    expect(validateEntry({ amount: "0", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
-    expect(validateEntry({ amount: "-10", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
-    expect(validateEntry({ amount: "", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
-    expect(validateEntry({ amount: "100", endDate: "2024-02-30", startDate: "2024-01-20" }).errors.endDate).toBeDefined();
-    expect(validateEntry({ amount: "100", endDate: "2024-05-01", startDate: "2024-05-20" }).errors.endDate).toBeDefined();
-    expect(validateEntry({ amount: "1,000", endDate: "2024-06-01", startDate: "2024-05-20" }).amount).toBe(1000);
-    expect(validateEntry({ amount: "Rs. 2,500", endDate: "2024-06-01", startDate: "2024-05-20" }).amount).toBe(2500);
-    expect(validateEntry({ amount: "(500)", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount).toBeDefined();
+    expect(
+      validateEntry({ amount: "0", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount,
+    ).toBeDefined();
+    expect(
+      validateEntry({ amount: "-10", endDate: "2024-06-01", startDate: "2024-05-20" }).errors
+        .amount,
+    ).toBeDefined();
+    expect(
+      validateEntry({ amount: "", endDate: "2024-06-01", startDate: "2024-05-20" }).errors.amount,
+    ).toBeDefined();
+    expect(
+      validateEntry({ amount: "100", endDate: "2024-02-30", startDate: "2024-01-20" }).errors
+        .endDate,
+    ).toBeDefined();
+    expect(
+      validateEntry({ amount: "100", endDate: "2024-05-01", startDate: "2024-05-20" }).errors
+        .endDate,
+    ).toBeDefined();
+    expect(
+      validateEntry({ amount: "1,000", endDate: "2024-06-01", startDate: "2024-05-20" }).amount,
+    ).toBe(1000);
+    expect(
+      validateEntry({ amount: "Rs. 2,500", endDate: "2024-06-01", startDate: "2024-05-20" }).amount,
+    ).toBe(2500);
+    expect(
+      validateEntry({ amount: "(500)", endDate: "2024-06-01", startDate: "2024-05-20" }).errors
+        .amount,
+    ).toBeDefined();
   });
 });
 
@@ -197,7 +282,14 @@ describe("Excel cleaner", () => {
     expect(out[2]).toEqual(["Asha", "001234", 0]); // leading zero kept, real zero kept
   });
   it("does nothing destructive with all options off", () => {
-    const off = { trim: false, removeEmptyRows: false, removeEmptyCols: false, removeDuplicates: false, convertNumbers: false, tidyHeaders: false };
+    const off = {
+      trim: false,
+      removeEmptyRows: false,
+      removeEmptyCols: false,
+      removeDuplicates: false,
+      convertNumbers: false,
+      tidyHeaders: false,
+    };
     expect(cleanGrid(grid, off).stats.after.dataRows).toBe(4);
   });
 });
@@ -313,7 +405,15 @@ describe("TDS Interest & Section 234E Late Fee", () => {
       monthMethod: "traces",
     });
     expect(w.totalInterest).toBe(0);
-    expect(validateTdsEntry({ tdsAmount: "0", deductibleDate: "2024-05-01", deductionDate: "2024-05-01", dueDate: "2024-06-07", paymentDate: "2024-06-07" }).errors.tdsAmount).toBeDefined();
+    expect(
+      validateTdsEntry({
+        tdsAmount: "0",
+        deductibleDate: "2024-05-01",
+        deductionDate: "2024-05-01",
+        dueDate: "2024-06-07",
+        paymentDate: "2024-06-07",
+      }).errors.tdsAmount,
+    ).toBeDefined();
   });
 
   it("caps Section 234E fee at total TDS amount and rejects negative TDS", () => {
@@ -457,14 +557,104 @@ describe("GSTR-2B vs Purchase Register Reconciliation", () => {
 
   it("flags tax-head mismatch, duplicates, B2BA amendments and missing GSTINs for review", () => {
     const books = [
-      { rowNum: 2, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-1", invoiceDate: "2024-05-01", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 10000, igstRaw: 1800, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
-      { rowNum: 3, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "DUP-1", invoiceDate: "2024-05-02", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 5000, igstRaw: 0, cgstRaw: 450, sgstRaw: 450, cessRaw: 0 },
-      { rowNum: 4, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "dup-1", invoiceDate: "2024-05-02", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 5000, igstRaw: 0, cgstRaw: 450, sgstRaw: 450, cessRaw: 0 },
-      { rowNum: 5, sheetName: "Books", gstin: "", supplierName: "Missing", invoiceNo: "INV-9", invoiceDate: "2024-05-03", docTypeRaw: "Invoice", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: 2000, igstRaw: 0, cgstRaw: 180, sgstRaw: 180, cessRaw: 0 },
+      {
+        rowNum: 2,
+        sheetName: "Books",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "A",
+        invoiceNo: "INV-1",
+        invoiceDate: "2024-05-01",
+        docTypeRaw: "Invoice",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "",
+        taxableValueRaw: 10000,
+        igstRaw: 1800,
+        cgstRaw: 0,
+        sgstRaw: 0,
+        cessRaw: 0,
+      },
+      {
+        rowNum: 3,
+        sheetName: "Books",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "A",
+        invoiceNo: "DUP-1",
+        invoiceDate: "2024-05-02",
+        docTypeRaw: "Invoice",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "",
+        taxableValueRaw: 5000,
+        igstRaw: 0,
+        cgstRaw: 450,
+        sgstRaw: 450,
+        cessRaw: 0,
+      },
+      {
+        rowNum: 4,
+        sheetName: "Books",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "A",
+        invoiceNo: "dup-1",
+        invoiceDate: "2024-05-02",
+        docTypeRaw: "Invoice",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "",
+        taxableValueRaw: 5000,
+        igstRaw: 0,
+        cgstRaw: 450,
+        sgstRaw: 450,
+        cessRaw: 0,
+      },
+      {
+        rowNum: 5,
+        sheetName: "Books",
+        gstin: "",
+        supplierName: "Missing",
+        invoiceNo: "INV-9",
+        invoiceDate: "2024-05-03",
+        docTypeRaw: "Invoice",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "",
+        taxableValueRaw: 2000,
+        igstRaw: 0,
+        cgstRaw: 180,
+        sgstRaw: 180,
+        cessRaw: 0,
+      },
     ];
     const g2b = [
-      { rowNum: 2, sheetName: "B2B", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-1", invoiceDate: "2024-05-01", docTypeRaw: "Regular", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 10000, igstRaw: 0, cgstRaw: 900, sgstRaw: 900, cessRaw: 0 },
-      { rowNum: 3, sheetName: "B2BA", gstin: "27AAPFU0939F1ZV", supplierName: "A", invoiceNo: "INV-2", invoiceDate: "2024-05-04", docTypeRaw: "Amended", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 8000, igstRaw: 0, cgstRaw: 720, sgstRaw: 720, cessRaw: 0 },
+      {
+        rowNum: 2,
+        sheetName: "B2B",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "A",
+        invoiceNo: "INV-1",
+        invoiceDate: "2024-05-01",
+        docTypeRaw: "Regular",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "Yes",
+        taxableValueRaw: 10000,
+        igstRaw: 0,
+        cgstRaw: 900,
+        sgstRaw: 900,
+        cessRaw: 0,
+      },
+      {
+        rowNum: 3,
+        sheetName: "B2BA",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "A",
+        invoiceNo: "INV-2",
+        invoiceDate: "2024-05-04",
+        docTypeRaw: "Amended",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "Yes",
+        taxableValueRaw: 8000,
+        igstRaw: 0,
+        cgstRaw: 720,
+        sgstRaw: 720,
+        cessRaw: 0,
+      },
     ];
     const res = reconcileGstr2b(books, g2b, 0);
     expect(res.summary.counts.tax_mismatch).toBe(1);
@@ -505,11 +695,15 @@ describe("Trial Balance & Ledger Scrutiny Helper", () => {
     expect(res.summary.countsByRule.round_figure).toBeGreaterThanOrEqual(3);
     expect(res.summary.countsByRule.high_value).toBe(2); // 250,000 twice
 
-    const cashReceiptFlag = res.exceptions.find((e) => e.voucherNo === "REC-088" && e.rule === "cash_40a3_screen");
+    const cashReceiptFlag = res.exceptions.find(
+      (e) => e.voucherNo === "REC-088" && e.rule === "cash_40a3_screen",
+    );
     expect(cashReceiptFlag).toBeUndefined();
 
     // Ensure NEFT payment is NOT flagged as 40A(3) cash
-    const neftCashFlag = res.exceptions.find((e) => e.voucherNo === "PMT-104" && e.rule === "cash_40a3_screen");
+    const neftCashFlag = res.exceptions.find(
+      (e) => e.voucherNo === "PMT-104" && e.rule === "cash_40a3_screen",
+    );
     expect(neftCashFlag).toBeUndefined();
   });
 
@@ -587,7 +781,9 @@ describe("Bank Statement PDF to Excel", () => {
   });
 
   it("never invents missing values and builds a BOM UTF-8 CSV", () => {
-    const bad = parseBankStatementLines([{ page: 1, text: "05/04/2025 UNREADABLE LINE WITHOUT AMOUNTS" }]);
+    const bad = parseBankStatementLines([
+      { page: 1, text: "05/04/2025 UNREADABLE LINE WITHOUT AMOUNTS" },
+    ]);
     expect(bad.transactions).toHaveLength(1);
     expect(bad.transactions[0]!.debit).toBeNull();
     expect(bad.transactions[0]!.credit).toBeNull();
@@ -647,7 +843,14 @@ describe("PDF Merge, Split and Compress", () => {
     if (!merged.ok) return;
     expect(merged.totalPages).toBe(5);
 
-    const split = await splitOrExtractPdf(merged.bytes, [[0, 1], [2, 3, 4]], "combined.pdf");
+    const split = await splitOrExtractPdf(
+      merged.bytes,
+      [
+        [0, 1],
+        [2, 3, 4],
+      ],
+      "combined.pdf",
+    );
     expect(split.ok).toBe(true);
     if (!split.ok) return;
     expect(split.files).toHaveLength(2);
@@ -706,7 +909,11 @@ describe("PDF Merge, Split and Compress", () => {
 
 describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
   it("flags negative quick assets in Financial Ratios when inventory exceeds current assets", () => {
-    const res = validateRatioInputs({ ...SAMPLE_INPUTS, currentAssets: "200000", inventory: "250000" });
+    const res = validateRatioInputs({
+      ...SAMPLE_INPUTS,
+      currentAssets: "200000",
+      inventory: "250000",
+    });
     expect(res.warnings.some((w) => w.includes("quick assets are negative"))).toBe(true);
   });
 
@@ -774,12 +981,16 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
       sec24b: 200_000,
       otherDeductions: 0,
     });
-    expect(clamped.oldRegime.grossIncome - clamped.oldRegime.standardDeduction - clamped.oldRegime.chapter6ADeductions).toBe(
-      clamped.oldRegime.taxableIncome,
-    );
-    expect(clamped.newRegime.grossIncome - clamped.newRegime.standardDeduction - clamped.newRegime.chapter6ADeductions).toBe(
-      clamped.newRegime.taxableIncome,
-    );
+    expect(
+      clamped.oldRegime.grossIncome -
+        clamped.oldRegime.standardDeduction -
+        clamped.oldRegime.chapter6ADeductions,
+    ).toBe(clamped.oldRegime.taxableIncome);
+    expect(
+      clamped.newRegime.grossIncome -
+        clamped.newRegime.standardDeduction -
+        clamped.newRegime.chapter6ADeductions,
+    ).toBe(clamped.newRegime.taxableIncome);
   });
 
   it("caps Section 234E late fee at ₹0 when total TDS deducted is ₹0", () => {
@@ -821,7 +1032,9 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
       igst: 900,
     });
     expect(mixedHeadsNoPos.status).toBe("error");
-    expect(mixedHeadsNoPos.errors.some((e) => e.includes("Simultaneous IGST and CGST/SGST"))).toBe(true);
+    expect(mixedHeadsNoPos.errors.some((e) => e.includes("Simultaneous IGST and CGST/SGST"))).toBe(
+      true,
+    );
   });
 
   it("supports multi-sheet 2B identification, padded Total skipping, credit-note variations, and 1,500-row recon", () => {
@@ -840,10 +1053,40 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
 
     // Credit note with loose invoice no match (CN/24/01 vs CN-24-01) and negative book sign
     const cnBooks = [
-      { rowNum: 2, sheetName: "Books", gstin: "27AAPFU0939F1ZV", supplierName: "S", invoiceNo: "CN/24/01", invoiceDate: "2024-05-10", docTypeRaw: "Credit Note", reverseChargeRaw: "", itcAvailabilityRaw: "", taxableValueRaw: -5000, igstRaw: -900, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
+      {
+        rowNum: 2,
+        sheetName: "Books",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "S",
+        invoiceNo: "CN/24/01",
+        invoiceDate: "2024-05-10",
+        docTypeRaw: "Credit Note",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "",
+        taxableValueRaw: -5000,
+        igstRaw: -900,
+        cgstRaw: 0,
+        sgstRaw: 0,
+        cessRaw: 0,
+      },
     ];
     const cn2b = [
-      { rowNum: 2, sheetName: "CDNR", gstin: "27AAPFU0939F1ZV", supplierName: "S", invoiceNo: "CN-24-01", invoiceDate: "2024-05-10", docTypeRaw: "Credit Note", reverseChargeRaw: "", itcAvailabilityRaw: "Yes", taxableValueRaw: 5000, igstRaw: 900, cgstRaw: 0, sgstRaw: 0, cessRaw: 0 },
+      {
+        rowNum: 2,
+        sheetName: "CDNR",
+        gstin: "27AAPFU0939F1ZV",
+        supplierName: "S",
+        invoiceNo: "CN-24-01",
+        invoiceDate: "2024-05-10",
+        docTypeRaw: "Credit Note",
+        reverseChargeRaw: "",
+        itcAvailabilityRaw: "Yes",
+        taxableValueRaw: 5000,
+        igstRaw: 900,
+        cgstRaw: 0,
+        sgstRaw: 0,
+        cessRaw: 0,
+      },
     ];
     const cnRes = reconcileGstr2b(cnBooks, cn2b, 1);
     expect(cnRes.summary.counts.possible_variation).toBe(1);
@@ -872,8 +1115,26 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
 
   it("flags Sec 269ST cash receipts >= ₹2,00,000 and skips ledger subtotal rows cleanly", () => {
     const ledgerRows = [
-      ["Date", "Voucher No", "Voucher Type", "Account", "Particulars", "Payment Mode", "Debit", "Credit"],
-      ["2024-05-10", "REC-501", "Receipt", "Customer X", "Cash received from customer", "Cash", 0, 250000],
+      [
+        "Date",
+        "Voucher No",
+        "Voucher Type",
+        "Account",
+        "Particulars",
+        "Payment Mode",
+        "Debit",
+        "Credit",
+      ],
+      [
+        "2024-05-10",
+        "REC-501",
+        "Receipt",
+        "Customer X",
+        "Cash received from customer",
+        "Cash",
+        0,
+        250000,
+      ],
       ["", "", "", "Sub Total", "", "", 0, 250000],
     ];
     const map = detectScrutinyColumns(ledgerRows[0]!.map(String));
@@ -943,7 +1204,9 @@ describe("Phase 3 Reliability Audit Edge Cases & Roundtrips", () => {
     const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
     expect(wb.SheetNames).toHaveLength(1);
     expect(wb.SheetNames[0]!.length).toBeLessThanOrEqual(31);
-    const sheetRows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]!]!, { header: 1 });
+    const sheetRows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]!]!, {
+      header: 1,
+    });
     expect(sheetRows[1]).toEqual(["Shree Enterprises", 125430.5]);
     expect(sheetRows[2]).toEqual(["Aadhaar ID", "123456789012"]);
   });
@@ -954,7 +1217,12 @@ function sampleFinanceBook(broken: boolean): WorkbookGrids {
   const bs: Grid = [
     ["BALANCE SHEET AS AT 31-03-2026"],
     ["Liabilities", "Amount", "Assets", "Amount"],
-    ["Capital", broken ? 580000 : 590000, "Fixed Assets (as per schedule)", broken ? 260000 : 250000],
+    [
+      "Capital",
+      broken ? 580000 : 590000,
+      "Fixed Assets (as per schedule)",
+      broken ? 260000 : 250000,
+    ],
     ["Loan from bank", 200000, "Closing stock", broken ? 150000 : 160000],
     ["Sundry Creditors", 60000, "Sundry Debtors", broken ? 105000 : 100000],
     [null, null, "Cash and bank", 340000],
@@ -1023,7 +1291,11 @@ describe("Finance Checker", () => {
   });
 
   it("matches sheet names loosely", () => {
-    const book: WorkbookGrids = [{ name: "Balance Sheet 2026", grid: [] }, { name: "Dep Acc", grid: [] }, { name: "P&L", grid: [] }];
+    const book: WorkbookGrids = [
+      { name: "Balance Sheet 2026", grid: [] },
+      { name: "Dep Acc", grid: [] },
+      { name: "P&L", grid: [] },
+    ];
     expect(findSheet(book, ["bs", "balance sheet"])).toBe("Balance Sheet 2026");
     expect(findSheet(book, ["dep acc"])).toBe("Dep Acc");
     expect(findSheet(book, ["pl", "p&l"])).toBe("P&L");
@@ -1042,13 +1314,20 @@ describe("Finance Checker", () => {
     expect(findValue(grid, "BS", ["capital"], "last")).toMatchObject({ value: 450000, cell: "C2" });
     expect(findValue(grid, "BS", ["fixed assets"])?.value).toBe(300000);
     expect(findValue(grid, "BS", ["*as per schedule*"])?.value).toBe(99);
-    expect(findValue(grid, "BS", [{ label: "total", occurrence: 2 }])).toMatchObject({ value: 2, cell: "D4" });
+    expect(findValue(grid, "BS", [{ label: "total", occurrence: 2 }])).toMatchObject({
+      value: 2,
+      cell: "D4",
+    });
   });
 
   it("passes every check on a set of accounts that ties up", () => {
     const results = runFinanceChecks(sampleFinanceBook(false));
     expect(results.map((r) => r.status)).toEqual(["PASS", "PASS", "PASS", "PASS", "PASS", "PASS"]);
-    expect(results[0]).toMatchObject({ leftSource: "BS!B7 (TOTAL)", rightSource: "BS!D7 (TOTAL)", difference: 0 });
+    expect(results[0]).toMatchObject({
+      leftSource: "BS!B7 (TOTAL)",
+      rightSource: "BS!D7 (TOTAL)",
+      difference: 0,
+    });
     expect(results[2]?.leftSource).toBe("CAPITAL!B4 (To Balance c/d)");
     expect(results[3]?.leftSource).toBe("DEP ACC!F6 (Total)");
     expect(summarizeChecks(results).overall).toBe("ALL CHECKS PASSED");
@@ -1090,13 +1369,29 @@ describe("Finance Checker", () => {
 
   it("builds a colour-coded report workbook with one row per check", async () => {
     const results = runFinanceChecks(sampleFinanceBook(true));
-    const sheets = buildReportSheets(results, { sourceName: "accounts.xlsx", runAt: new Date(2026, 2, 31, 10, 0), tolerance: 1 });
+    const sheets = buildReportSheets(results, {
+      sourceName: "accounts.xlsx",
+      runAt: new Date(2026, 2, 31, 10, 0),
+      tolerance: 1,
+    });
     expect(sheets.map((s) => s.name)).toEqual(["Report", "Legend"]);
     const report = sheets[0]!;
     expect(report.rows[6]?.map((c) => c.v)).toEqual([
-      "#", "Category", "Check", "Left source", "Left value", "Right source", "Right value", "Difference", "Status", "Note",
+      "#",
+      "Category",
+      "Check",
+      "Left source",
+      "Left value",
+      "Right source",
+      "Right value",
+      "Difference",
+      "Status",
+      "Note",
     ]);
-    expect(report.rows[7]?.[8]).toMatchObject({ v: "FAIL", s: { fill: "FFC7CE", color: "9C0006" } });
+    expect(report.rows[7]?.[8]).toMatchObject({
+      v: "FAIL",
+      s: { fill: "FFC7CE", color: "9C0006" },
+    });
     expect(report.rows[8]?.[8]).toMatchObject({ v: "PASS", s: { fill: "C6EFCE" } });
     expect(report.rows[4]?.[0]?.v).toBe("ISSUES FOUND");
     expect(reportFileName("FY26 Accounts.xlsx")).toBe("FY26 Accounts_check_report.xlsx");
@@ -1105,8 +1400,21 @@ describe("Finance Checker", () => {
     const XLSX = await import("xlsx");
     const wb = XLSX.read(bytes, { type: "array" });
     expect(wb.SheetNames).toEqual(["Report", "Legend"]);
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets["Report"]!, { header: 1, defval: null });
-    expect(rows[7]?.slice(0, 9)).toEqual([1, "Balance Sheet", "Liabilities total = Assets total", "BS!B7 (TOTAL)", 840000, "BS!D7 (TOTAL)", 855000, -15000, "FAIL"]);
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets["Report"]!, {
+      header: 1,
+      defval: null,
+    });
+    expect(rows[7]?.slice(0, 9)).toEqual([
+      1,
+      "Balance Sheet",
+      "Liabilities total = Assets total",
+      "BS!B7 (TOTAL)",
+      840000,
+      "BS!D7 (TOTAL)",
+      855000,
+      -15000,
+      "FAIL",
+    ]);
 
     const { default: JSZip } = await import("jszip");
     const zip = await JSZip.loadAsync(bytes);
@@ -1152,23 +1460,42 @@ describe("Schedule III Converter", () => {
   });
 
   it("links balance sheet amounts to note totals by formula", async () => {
-    const sheets = buildSchedule3Sheets(convertToSchedule3(sampleFinanceBook(false)), "Demo Traders");
+    const sheets = buildSchedule3Sheets(
+      convertToSchedule3(sampleFinanceBook(false)),
+      "Demo Traders",
+    );
     const bs = sheets[0]!.rows;
     const shareCap = bs.find((row) => String(row[0]?.v).includes("Share capital"))!;
     expect(shareCap[1]?.v).toBe(1);
     expect(shareCap[2]?.f).toMatch(/^Notes!C\d+$/);
     const notes = sheets[1]!.rows;
     const ref = Number(shareCap[2]!.f!.slice(7));
-    expect(notes[ref - 1]?.[2]).toMatchObject({ v: 500000, f: expect.stringMatching(/^SUM\(C\d+:C\d+\)$/) });
+    expect(notes[ref - 1]?.[2]).toMatchObject({
+      v: 500000,
+      f: expect.stringMatching(/^SUM\(C\d+:C\d+\)$/),
+    });
     const XLSX = await import("xlsx");
-    const wb = XLSX.read(await buildStyledWorkbookBytes(sheets), { type: "array", cellFormula: true });
+    const wb = XLSX.read(await buildStyledWorkbookBytes(sheets), {
+      type: "array",
+      cellFormula: true,
+    });
     expect(wb.SheetNames).toEqual(["Balance Sheet", "Notes"]);
     expect(bs[3]?.[0]?.v).toBe("BALANCE SHEET AS AT 31 MARCH 2026");
-    expect(bs[5]?.map((c) => c.v)).toEqual(["Particulars", "Note No.", "31 March 2026 (₹)", "31 March 2025 (₹)"]);
+    expect(bs[5]?.map((c) => c.v)).toEqual([
+      "Particulars",
+      "Note No.",
+      "31 March 2026 (₹)",
+      "31 March 2025 (₹)",
+    ]);
     const check = bs.find((row) => String(row[0]?.v).startsWith("BALANCE CHECK"))!;
     expect(check[2]?.v).toBe(0);
-    expect(bs.some((row) => String(row[0]?.v).includes("Deferred tax liabilities (net)"))).toBe(true);
-    expect(reportingDates("31/3/26")).toEqual({ current: "31 March 2026", previous: "31 March 2025" });
+    expect(bs.some((row) => String(row[0]?.v).includes("Deferred tax liabilities (net)"))).toBe(
+      true,
+    );
+    expect(reportingDates("31/3/26")).toEqual({
+      current: "31 March 2026",
+      previous: "31 March 2025",
+    });
     expect(reportingDates("")).toBeNull();
   });
 });
@@ -1177,10 +1504,28 @@ describe("Image to PDF options", () => {
   const box = { x: 10, y: 10, width: 200, height: 100 };
 
   it("places images for fit, fill and original size", () => {
-    expect(computeImagePlacement(400, 400, box, "contain")).toMatchObject({ x: 60, y: 10, width: 100, height: 100 });
-    expect(computeImagePlacement(400, 400, box, "cover")).toMatchObject({ x: 10, y: -40, width: 200, height: 200 });
-    expect(computeImagePlacement(80, 40, box, "original")).toMatchObject({ width: 60, height: 30, scaledDown: false });
-    expect(computeImagePlacement(4000, 1000, box, "original")).toMatchObject({ width: 200, height: 50, scaledDown: true });
+    expect(computeImagePlacement(400, 400, box, "contain")).toMatchObject({
+      x: 60,
+      y: 10,
+      width: 100,
+      height: 100,
+    });
+    expect(computeImagePlacement(400, 400, box, "cover")).toMatchObject({
+      x: 10,
+      y: -40,
+      width: 200,
+      height: 200,
+    });
+    expect(computeImagePlacement(80, 40, box, "original")).toMatchObject({
+      width: 60,
+      height: 30,
+      scaledDown: false,
+    });
+    expect(computeImagePlacement(4000, 1000, box, "original")).toMatchObject({
+      width: 200,
+      height: 50,
+      scaledDown: true,
+    });
   });
 
   it("cleans file names and maps margins and quality", () => {
@@ -1194,13 +1539,215 @@ describe("Image to PDF options", () => {
 
   it("builds Letter landscape pages in every fit mode", async () => {
     // 1x1 white PNG
-    const bytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const bytes = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+      ),
+      (c) => c.charCodeAt(0),
+    );
     for (const fit of ["contain", "cover", "original"] as const) {
-      const res = await imagesToPdf([{ name: "a.png", mime: "image/png", bytes }], { pageSize: "letter", orientation: "landscape", marginPt: 36, fit });
+      const res = await imagesToPdf([{ name: "a.png", mime: "image/png", bytes }], {
+        pageSize: "letter",
+        orientation: "landscape",
+        marginPt: 36,
+        fit,
+      });
       expect(res.ok).toBe(true);
       if (!res.ok) continue;
       const doc = await PDFDocument.load(res.bytes);
       expect(doc.getPage(0).getSize()).toEqual({ width: 792, height: 612 });
     }
+  });
+});
+
+describe("PDF page tools (remove, rotate, crop)", () => {
+  it("removes chosen pages and refuses to remove all", async () => {
+    const { createSampleMultiPagePdf: make, removePdfPages } = await import("@/lib/calc/pdf-tools");
+    const pdf = await make("Remove", 5);
+    const res = await removePdfPages(pdf, [2, 4, 4, 9]);
+    expect(res.ok && res.pageCount).toBe(3);
+    const all = await removePdfPages(pdf, [1, 2, 3, 4, 5]);
+    expect(all.ok).toBe(false);
+    expect((await removePdfPages(pdf, [])).ok).toBe(false);
+  });
+
+  it("adds rotation per page and wraps at 360", async () => {
+    const { createSampleMultiPagePdf: make, rotatePdfPages } = await import("@/lib/calc/pdf-tools");
+    const { PDFDocument } = await import("pdf-lib");
+    const pdf = await make("Rotate", 3);
+    const once = await rotatePdfPages(pdf, { 1: 90, 3: 270 });
+    expect(once.ok).toBe(true);
+    if (!once.ok) return;
+    const twice = await rotatePdfPages(once.bytes, { 1: 270, 2: 180 });
+    if (!twice.ok) throw new Error(twice.error);
+    const doc = await PDFDocument.load(twice.bytes);
+    expect(doc.getPages().map((p) => p.getRotation().angle)).toEqual([0, 180, 270]);
+    expect((await rotatePdfPages(pdf, { 1: 360 })).ok).toBe(false);
+  });
+
+  it("crops by mm margins on selected pages only and rejects oversize margins", async () => {
+    const {
+      createSampleMultiPagePdf: make,
+      cropPdf,
+      MM_TO_PT,
+    } = await import("@/lib/calc/pdf-tools");
+    const { PDFDocument } = await import("pdf-lib");
+    const pdf = await make("Crop", 2);
+    const before = (await PDFDocument.load(pdf)).getPage(0).getCropBox();
+    const res = await cropPdf(pdf, { top: 10, right: 0, bottom: 20, left: 5 }, [2]);
+    if (!res.ok) throw new Error(res.error);
+    const doc = await PDFDocument.load(res.bytes);
+    expect(doc.getPage(0).getCropBox()).toEqual(before);
+    const box = doc.getPage(1).getCropBox();
+    expect(box.x).toBeCloseTo(before.x + 5 * MM_TO_PT, 3);
+    expect(box.y).toBeCloseTo(before.y + 20 * MM_TO_PT, 3);
+    expect(box.height).toBeCloseTo(before.height - 30 * MM_TO_PT, 3);
+    expect((await cropPdf(pdf, { top: 200, right: 0, bottom: 200, left: 0 }, "all")).ok).toBe(
+      false,
+    );
+    expect((await cropPdf(pdf, { top: 0, right: 0, bottom: 0, left: 0 }, "all")).ok).toBe(false);
+  });
+
+  it("sanitises download names and builds suggested names", async () => {
+    const { sanitizeDownloadName, suggestedName } = await import("@/lib/calc/pdf-tools");
+    expect(sanitizeDownloadName("  my/report:v2.pdf ", "pdf", "x")).toBe("my-report-v2.pdf");
+    expect(sanitizeDownloadName("", "xlsx", "tables")).toBe("tables.xlsx");
+    expect(suggestedName("Invoice March.pdf", "rotated")).toBe("Invoice March-rotated");
+  });
+});
+
+describe("PDF ⇄ Excel tables", () => {
+  it("parses Indian and bracketed amounts but keeps codes and dates as text", async () => {
+    const { parseTableNumber } = await import("@/lib/calc/pdf-table");
+    expect(parseTableNumber("1,23,456.78")).toBe(123456.78);
+    expect(parseTableNumber("(500)")).toBe(-500);
+    expect(parseTableNumber("-1,000.00")).toBe(-1000);
+    expect(parseTableNumber("₹ 2,500")).toBe(2500);
+    expect(parseTableNumber("750.00 Cr")).toBe(750);
+    expect(parseTableNumber("00123")).toBeNull();
+    expect(parseTableNumber("01/04/2025")).toBeNull();
+    expect(parseTableNumber("Rent")).toBeNull();
+  });
+
+  it("rebuilds rows and right-aligned amount columns from positioned text", async () => {
+    const { pdfTextToTable } = await import("@/lib/calc/pdf-table");
+    const t = (x: number, y: number, text: string) => ({ x, y, w: text.length * 5, h: 10, text });
+    const rows = pdfTextToTable([
+      t(50, 700, "Date"),
+      t(150, 700, "Particulars"),
+      t(400, 700, "Amount"),
+      t(50, 680, "01-04-2025"),
+      t(150, 680, "Office"),
+      t(185, 680, "rent"),
+      t(405, 680, "12,000"),
+      t(50, 660, "02-04-2025"),
+      t(150, 660, "Tea"),
+      t(420, 660, "150"),
+    ]);
+    expect(rows).toEqual([
+      ["Date", "Particulars", "Amount"],
+      ["01-04-2025", "Office rent", 12000],
+      ["02-04-2025", "Tea", 150],
+    ]);
+  });
+
+  it("draws sheets into a paginated PDF and maps ₹ to Rs.", async () => {
+    const { sheetsToPdf, toWinAnsiSafe } = await import("@/lib/calc/pdf-table");
+    expect(toWinAnsiSafe("₹ 500 – ok")).toBe("Rs. 500 - ok");
+    const rows = [
+      ["Name", "Amount"],
+      ...Array.from({ length: 150 }, (_, i) => [`Row ${i + 1}`, "₹ 1,000"]),
+    ];
+    const res = await sheetsToPdf([{ name: "Data", rows, numericCols: new Set([1]) }], {
+      pageSize: "A4",
+      orientation: "portrait",
+      gridlines: true,
+      fitToWidth: true,
+      repeatHeader: true,
+    });
+    if (!res.ok) throw new Error(res.error);
+    expect(res.pageCount).toBeGreaterThan(1);
+    expect(
+      (
+        await sheetsToPdf([{ name: "Empty", rows: [["", ""]] }], {
+          pageSize: "A4",
+          orientation: "portrait",
+          gridlines: true,
+          fitToWidth: true,
+          repeatHeader: true,
+        })
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe("Edit PDF and Unlock PDF", () => {
+  it("maps view coordinates to PDF space for every page rotation", async () => {
+    const { viewToPdfPoint, viewSize } = await import("@/lib/calc/pdf-edit");
+    const box = { x: 0, y: 0, width: 600, height: 800 };
+    expect(viewToPdfPoint(10, 20, { box, rotation: 0 })).toEqual({ x: 10, y: 780 });
+    expect(viewToPdfPoint(10, 20, { box, rotation: 90 })).toEqual({ x: 20, y: 10 });
+    expect(viewToPdfPoint(10, 20, { box, rotation: 180 })).toEqual({ x: 590, y: 20 });
+    expect(viewToPdfPoint(10, 20, { box, rotation: 270 })).toEqual({ x: 580, y: 790 });
+    expect(viewSize({ box, rotation: 90 })).toEqual({ width: 800, height: 600 });
+    expect(
+      viewToPdfPoint(0, 0, { box: { x: 30, y: 40, width: 100, height: 100 }, rotation: 0 }),
+    ).toEqual({ x: 30, y: 140 });
+  });
+
+  it("flattens text, highlight, box and ink edits into the PDF", async () => {
+    const { createSampleMultiPagePdf: make } = await import("@/lib/calc/pdf-tools");
+    const { applyPdfEdits } = await import("@/lib/calc/pdf-edit");
+    const pdf = await make("Edit", 2);
+    expect((await applyPdfEdits(pdf, [])).ok).toBe(false);
+    const res = await applyPdfEdits(pdf, [
+      { kind: "text", page: 1, x: 50, y: 50, text: "Approved ₹ 500", size: 14, color: "#dc2626" },
+      { kind: "highlight", page: 1, x: 40, y: 100, w: 200, h: 20, color: "#facc15" },
+      { kind: "box", page: 2, x: 40, y: 100, w: 200, h: 80, color: "#2563eb", width: 2 },
+      {
+        kind: "ink",
+        page: 2,
+        points: [
+          [10, 10],
+          [20, 30],
+          [40, 35],
+        ],
+        color: "#111827",
+        width: 2,
+      },
+    ]);
+    if (!res.ok) throw new Error(res.error);
+    expect(res.pageCount).toBe(2);
+    expect(res.bytes.byteLength).toBeGreaterThan(pdf.byteLength);
+  });
+
+  it("unlocks password and owner-only PDFs, and rejects wrong passwords", async () => {
+    const { PDFDocument, StandardFonts } = await import("@cantoo/pdf-lib");
+    const { unlockPdf, isPdfEncrypted } = await import("@/lib/calc/pdf-unlock");
+    const build = async (userPassword: string) => {
+      const d = await PDFDocument.create();
+      d.addPage().drawText("Secret", {
+        x: 50,
+        y: 700,
+        font: await d.embedFont(StandardFonts.Helvetica),
+      });
+      d.encrypt({ userPassword, ownerPassword: "owner-pw" });
+      return d.save();
+    };
+    const locked = await build("open-pw");
+    expect(await isPdfEncrypted(locked)).toBe(true);
+    const wrong = await unlockPdf(locked, "nope");
+    expect(wrong.ok).toBe(false);
+    expect(!wrong.ok && wrong.needsPassword).toBe(true);
+    const ok = await unlockPdf(locked, "open-pw");
+    if (!ok.ok) throw new Error(ok.error);
+    expect(ok.hadOpenPassword).toBe(true);
+    expect(await isPdfEncrypted(ok.bytes)).toBe(false);
+
+    const ownerOnly = await unlockPdf(await build(""), "");
+    expect(ownerOnly.ok && !ownerOnly.hadOpenPassword).toBe(true);
+
+    const { createSampleMultiPagePdf: make } = await import("@/lib/calc/pdf-tools");
+    expect((await unlockPdf(await make("Plain", 1), "")).ok).toBe(false);
   });
 });

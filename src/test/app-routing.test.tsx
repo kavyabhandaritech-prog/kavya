@@ -31,6 +31,13 @@ describe("App routing", () => {
       "/tools/word-to-pdf",
       "/tools/pdf-to-word",
       "/tools/pdf-protection",
+      "/tools/pdf-remove-pages",
+      "/tools/pdf-rotate",
+      "/tools/pdf-crop",
+      "/tools/pdf-to-excel",
+      "/tools/excel-to-pdf",
+      "/tools/pdf-unlock",
+      "/tools/pdf-edit",
       "/tools/image-compressor",
       "/tools/image-resizer",
       "/tools/image-cropper",
@@ -103,7 +110,8 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
       "QR & Generators",
       "Professional & Accounting Tools",
     ]);
-    expect(TOOLS.length).toBe(65);
+    expect(TOOLS.length).toBe(72);
+    expect(TOOLS.filter((t) => t.category === "PDF & Documents").length).toBeGreaterThanOrEqual(20);
     expect(TOOLS.filter((t) => t.category === "Calculators").length).toBe(15);
     expect(TOOLS.filter((t) => t.category === "Text & Writing").length).toBe(12);
     expect(TOOLS.filter((t) => t.category === "QR & Generators").length).toBe(8);
@@ -116,10 +124,21 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(searchTools("reduce PDF size")[0]?.to).toBe("/tools/pdf-compressor");
     expect(searchTools("convert pdf to word")[0]?.to).toBe("/tools/pdf-to-word");
     expect(searchTools("add password to pdf")[0]?.to).toBe("/tools/pdf-protection");
+    expect(searchTools("remove password from pdf")[0]?.to).toBe("/tools/pdf-unlock");
+    expect(searchTools("delete pages from pdf")[0]?.to).toBe("/tools/pdf-remove-pages");
+    expect(searchTools("rotate pdf pages")[0]?.to).toBe("/tools/pdf-rotate");
+    expect(searchTools("crop pdf margins")[0]?.to).toBe("/tools/pdf-crop");
+    expect(searchTools("convert pdf to excel")[0]?.to).toBe("/tools/pdf-to-excel");
+    expect(searchTools("convert excel to pdf")[0]?.to).toBe("/tools/excel-to-pdf");
+    expect(searchTools("add text to pdf")[0]?.to).toBe("/tools/pdf-edit");
     expect(searchTools("reduce image file size")[0]?.to).toBe("/tools/image-compressor");
-    expect(searchTools("make printable passport photo sheet")[0]?.to).toBe("/tools/passport-photo-sheet");
+    expect(searchTools("make printable passport photo sheet")[0]?.to).toBe(
+      "/tools/passport-photo-sheet",
+    );
     expect(searchTools("calculate loan emi")[0]?.to).toBe("/tools/emi-calculator");
-    expect(searchTools("overnight shift duration calculator")[0]?.to).toBe("/tools/time-duration-calculator");
+    expect(searchTools("overnight shift duration calculator")[0]?.to).toBe(
+      "/tools/time-duration-calculator",
+    );
     expect(searchTools("celsius to fahrenheit")[0]?.to).toBe("/tools/unit-converter");
     expect(searchTools("word counter")[0]?.to).toBe("/tools/word-counter");
     expect(searchTools("upi qr")[0]?.to).toBe("/tools/upi-qr-generator");
@@ -130,7 +149,9 @@ describe("NEXORA tools catalog, intent search & file suggestions", () => {
     expect(searchTools("compare two spreadsheets")[0]?.to).toBe("/tools/gstr2b-reconciliation");
     expect(searchTools("check gstin number")[0]?.to).toBe("/tools/gst-invoice-validator");
     expect(searchTools("check balance sheet tallies")[0]?.to).toBe("/tools/finance-checker");
-    expect(searchTools("convert balance sheet to schedule iii")[0]?.to).toBe("/tools/schedule-iii-converter");
+    expect(searchTools("convert balance sheet to schedule iii")[0]?.to).toBe(
+      "/tools/schedule-iii-converter",
+    );
   });
 
   it("suggests only matching live tools for PDF, DOCX, Image, Excel, CSV, and none for unsupported files", () => {

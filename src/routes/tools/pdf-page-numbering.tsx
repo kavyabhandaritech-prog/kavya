@@ -7,13 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Panel, ToolShell } from "@/components/toolkit/tool-shell";
 import {
   ActionFooterBar,
+  DownloadBar,
   FileDropZone,
   ProcessingStatusBar,
   ToolErrorAlert,
 } from "@/components/nexora/tool-ux";
 import { formatFileBytes } from "@/lib/calc/numbers-format";
 import type { PageNumberPosition } from "@/lib/calc/pdf-tools";
-import { downloadBlob } from "@/lib/xlsx-export";
 
 export const Route = createFileRoute("/tools/pdf-page-numbering")({
   head: () => ({
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/tools/pdf-page-numbering")({
       { title: "PDF Page Numbering — NEXORA" },
       {
         name: "description",
-        content: "Insert customizable page numbers onto PDF documents with cover-page exclusion and live preview.",
+        content:
+          "Insert customizable page numbers onto PDF documents with cover-page exclusion and live preview.",
       },
       { property: "og:title", content: "PDF Page Numbering — NEXORA" },
       { property: "og:type", content: "website" },
@@ -275,7 +276,9 @@ function PdfPageNumberingPage() {
                     : "Preview (Page 1)"}
                 </p>
                 <div className="relative aspect-[3/4] w-52 overflow-hidden rounded-lg border border-border bg-white shadow-xs">
-                  {(excludeFirstPage && pdfFile.previewUrls[1] ? pdfFile.previewUrls[1] : pdfFile.previewUrls[0]) && (
+                  {(excludeFirstPage && pdfFile.previewUrls[1]
+                    ? pdfFile.previewUrls[1]
+                    : pdfFile.previewUrls[0]) && (
                     <img
                       src={
                         excludeFirstPage && pdfFile.previewUrls[1]
@@ -332,17 +335,11 @@ function PdfPageNumberingPage() {
               {result.fileName} · {formatFileBytes(result.bytes.byteLength)}
             </p>
             <ActionFooterBar>
-              <Button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([new Uint8Array(result.bytes)], { type: "application/pdf" }),
-                    result.fileName,
-                  )
-                }
-              >
-                <Download /> Download Numbered PDF
-              </Button>
+              <DownloadBar
+                data={result.bytes}
+                defaultName={result.fileName.replace(/\.pdf$/i, "")}
+                ext="pdf"
+              />
             </ActionFooterBar>
           </Panel>
         )}
