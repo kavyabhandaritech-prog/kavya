@@ -459,10 +459,26 @@ export const TOOLS: ToolCatalogItem[] = [
     shortLabel: "Image Compressor",
     category: "Images & Media",
     icon: ImageDown,
-    desc: "Compress JPG, PNG, and WebP images locally with quality sliders, original vs output sizes, and percentage saved.",
+    desc: "Compress up to 20 JPG, PNG, WebP, GIF or AVIF images at once with presets, WebP/JPG conversion, metadata removal, before/after slider and ZIP download.",
     accepts: ["image"],
     popular: true,
-    keywords: ["image", "compress", "jpg", "png", "webp", "reduce", "size", "quality"],
+    keywords: [
+      "image",
+      "compress",
+      "jpg",
+      "png",
+      "webp",
+      "gif",
+      "avif",
+      "reduce",
+      "size",
+      "quality",
+      "bulk",
+      "batch",
+      "exif",
+      "metadata",
+      "zip",
+    ],
     intentPhrases: ["reduce image file size", "compress photo under 100kb", "shrink jpg size"],
   },
   {
@@ -1294,7 +1310,7 @@ export function detectFileKind(fileName: string): {
   if (extension === ".pdf") return { fileKind: "PDF", extension };
   if (extension === ".xlsx" || extension === ".xls") return { fileKind: "Excel", extension };
   if (extension === ".csv") return { fileKind: "CSV", extension };
-  if ([".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"].includes(extension)) {
+  if ([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp"].includes(extension)) {
     return { fileKind: "Image", extension };
   }
   if (extension === ".docx") return { fileKind: "Word", extension };

@@ -1751,3 +1751,192 @@ describe("Edit PDF and Unlock PDF", () => {
     expect((await unlockPdf(await make("Plain", 1), "")).ok).toBe(false);
   });
 });
+
+describe("Image Compressor helpers", () => {
+  // Minimal JPEG: SOI, APP1 Exif (little-endian IFD0 with Make, Orientation=6, GPS pointer), SOS, EOI.
+  function jpegWithExif(): Uint8Array {
+    const tiff = [0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00];
+    const entry = (tag: number, type: number, count: number, value: number[]) => [
+      tag & 255,
+      tag >> 8,
+      type,
+      0,
+      count,
+      0,
+      0,
+      0,
+      ...value,
+    ];
+    const ifd = [
+      3,
+      0,
+      ...entry(0x010f, 2, 4, [0x41, 0x42, 0x43, 0]),
+      ...entry(0x0112, 3, 1, [6, 0, 0, 0]),
+      ...entry(0x8825, 4, 1, [0, 0, 0, 0]),
+      0,
+      0,
+      0,
+      0,
+    ];
+    const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff, ...ifd];
+    const len = payload.length + 2;
+    return new Uint8Array([
+      0xff,
+      0xd8,
+      0xff,
+      0xe1,
+      len >> 8,
+      len & 255,
+      ...payload,
+      0xff,
+      0xda,
+      0x00,
+      0x02,
+      0xff,
+      0xd9,
+    ]);
+  }
+
+  it("detects formats from bytes, including AVIF and GIF", async () => {
+    const { detectImageFormat } = await import("@/lib/calc/image-compress");
+    const enc = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
+    expect(detectImageFormat(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("JPEG");
+    expect(detectImageFormat(new Uint8Array([0x89, ...enc("PNG\r\n\x1a\n")]))).toBe("PNG");
+    expect(detectImageFormat(new Uint8Array([...enc("RIFF"), 0, 0, 0, 0, ...enc("WEBP")]))).toBe(
+      "WebP",
+    );
+    expect(detectImageFormat(new Uint8Array(enc("GIF89a")))).toBe("GIF");
+    expect(detectImageFormat(new Uint8Array([0, 0, 0, 0x1c, ...enc("ftypavif")]))).toBe("AVIF");
+    expect(detectImageFormat(new Uint8Array(enc("hello world!")))).toBeNull();
+  });
+
+  it("validates count, type and the 25 MB limit", async () => {
+    const { validateImageUpload, MAX_IMAGE_BYTES } = await import("@/lib/calc/image-compress");
+    expect(validateImageUpload("a.JPG", 1000, 0)).toBeNull();
+    expect(validateImageUpload("a.avif", 1000, 19)).toBeNull();
+    expect(validateImageUpload("a.jpg", 1000, 20)).toMatch(/up to 20/);
+    expect(validateImageUpload("a.bmp", 1000, 0)).toMatch(/not a JPG/);
+    expect(validateImageUpload("a.png", MAX_IMAGE_BYTES + 1, 0)).toMatch(/25 MB/);
+    expect(validateImageUpload("a.png", 0, 0)).toMatch(/empty/);
+  });
+
+  it("chooses encodable output formats", async () => {
+    const { chooseOutputMime, isSameFormat } = await import("@/lib/calc/image-compress");
+    expect(chooseOutputMime("JPEG", "keep", true)).toBe("image/jpeg");
+    expect(chooseOutputMime("GIF", "keep", true)).toBe("image/png");
+    expect(chooseOutputMime("AVIF", "keep", true)).toBe("image/webp");
+    expect(chooseOutputMime("AVIF", "keep", false)).toBe("image/jpeg");
+    expect(chooseOutputMime("PNG", "webp", false)).toBe("image/jpeg");
+    expect(chooseOutputMime("PNG", "jpeg", true)).toBe("image/jpeg");
+    expect(isSameFormat("PNG", "image/png")).toBe(true);
+    expect(isSameFormat("GIF", "image/png")).toBe(false);
+  });
+
+  it("computes savings, totals and unique output names", async () => {
+    const { savingsPercent, totals, outputFileName } = await import("@/lib/calc/image-compress");
+    expect(savingsPercent(1000, 250)).toBe(75);
+    expect(savingsPercent(1000, 1100)).toBe(-10);
+    expect(
+      totals([
+        { original: 1000, output: 400 },
+        { original: 3000, output: 600 },
+      ]),
+    ).toEqual({ original: 4000, output: 1000, saved: 3000, percent: 75 });
+    const taken = new Set<string>();
+    expect(outputFileName("photo.jpeg", "webp", taken)).toBe("photo-compressed.webp");
+    expect(outputFileName("Photo.png", "webp", taken)).toBe("Photo-compressed-2.webp");
+  });
+
+  it("reads GPS/camera EXIF and copies it with orientation reset", async () => {
+    const { inspectJpegExif, copyJpegExif } = await import("@/lib/calc/image-compress");
+    const src = jpegWithExif();
+    expect(inspectJpegExif(src)).toEqual({ hasExif: true, hasGps: true, hasCamera: true });
+    const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    expect(inspectJpegExif(plain).hasExif).toBe(false);
+    const merged = copyJpegExif(src, plain);
+    expect(merged.length).toBe(plain.length + (src.length - 8));
+    expect(inspectJpegExif(merged)).toEqual({ hasExif: true, hasGps: true, hasCamera: true });
+    // orientation value (entry 2, value offset) is now 1
+    const tiffStart = 2 + 10;
+    const orientationValue = tiffStart + 8 + 2 + 12 + 8;
+    expect(merged[orientationValue]).toBe(1);
+    expect(src[orientationValue]).toBe(6);
+  });
+});
+
+describe("Image Compressor PNG quality", () => {
+  it("maps quality to palette size", async () => {
+    const { pngColorsForQuality } = await import("@/lib/calc/image-compress");
+    expect(pngColorsForQuality(100)).toBeNull();
+    expect(pngColorsForQuality(95)).toBeNull();
+    expect(pngColorsForQuality(94)).toBe(256);
+    expect(pngColorsForQuality(75)).toBe(127);
+    expect(pngColorsForQuality(50)).toBe(51);
+    expect(pngColorsForQuality(1)).toBe(8);
+  });
+
+  it("quantises to a palette and writes a valid indexed PNG with transparency", async () => {
+    const { quantizeRgba, encodeIndexedPng, crc32 } = await import("@/lib/calc/image-compress");
+    const zlib = await import("node:zlib");
+    expect(crc32(new TextEncoder().encode("IEND"))).toBe(0xae426082);
+    const w = 4;
+    const h = 2;
+    // red, red, blue, transparent / green x3, blue
+    const px = new Uint8Array([
+      255, 0, 0, 255, 250, 2, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0, 0, 255, 0, 255, 0, 250, 0, 255, 0,
+      255, 0, 255, 0, 0, 255, 255,
+    ]);
+    const { palette, indices } = quantizeRgba(px, 4);
+    expect(palette.length / 4).toBe(4);
+    expect(indices[0]).toBe(indices[1]); // near-identical reds share an entry
+    expect(indices[2]).toBe(indices[7]);
+    expect(palette[indices[3]! * 4 + 3]).toBe(0); // transparent stays transparent
+    const png = await encodeIndexedPng(
+      w,
+      h,
+      palette,
+      indices,
+      (raw) => new Uint8Array(zlib.deflateSync(raw)),
+    );
+    expect(Array.from(png.subarray(0, 8))).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const text = new TextDecoder("latin1").decode(png);
+    expect(text).toContain("PLTE");
+    expect(text).toContain("tRNS");
+    // IDAT round-trips to one filter byte + 4 indices per row
+    const idatAt = text.indexOf("IDAT");
+    const len = new DataView(png.buffer, png.byteOffset).getUint32(idatAt - 4);
+    const raw = zlib.inflateSync(png.subarray(idatAt + 4, idatAt + 4 + len));
+    expect(Array.from(raw)).toEqual([0, ...indices.subarray(0, 4), 0, ...indices.subarray(4, 8)]);
+  });
+});
+
+describe("Image Compressor keep-original rule", () => {
+  it("returns the original only when re-encoding doesn't help and metadata may stay", async () => {
+    const { shouldKeepOriginal } = await import("@/lib/calc/image-compress");
+    const base = {
+      source: "GIF" as const,
+      mode: "keep" as const,
+      outMime: "image/png" as const,
+      outSize: 2000,
+      originalSize: 1000,
+      mustStrip: false,
+    };
+    expect(shouldKeepOriginal(base)).toBe(true);
+    expect(shouldKeepOriginal({ ...base, outSize: 900 })).toBe(false);
+    expect(shouldKeepOriginal({ ...base, mode: "webp", outMime: "image/webp" })).toBe(false);
+    expect(
+      shouldKeepOriginal({ ...base, source: "JPEG", mode: "jpeg", outMime: "image/jpeg" }),
+    ).toBe(true);
+    expect(
+      shouldKeepOriginal({
+        ...base,
+        source: "JPEG",
+        mode: "keep",
+        outMime: "image/jpeg",
+        mustStrip: true,
+      }),
+    ).toBe(false);
+  });
+});
